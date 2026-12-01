@@ -8,7 +8,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import {
-  askEmail, connectionAction, EmailApiError, fetchConnections, fetchEvidence, fetchOverview, fetchView, gmailConnectStartUrl,
+  askEmail, connectionAction, EmailApiError, fetchConnections, fetchEvidence, fetchOverview, fetchView, gmailConnectStartUrl, RELEASE_REASONS,
   type Answer, type ConnectionAction, type SyncPhase, type ConflictGroup, type Connection, type EmailItem, type EvidenceDetail, type ItemView,
   type Overview, type PeopleView, type ProjectsView, type ViewName,
 } from '@/api/gmailIntelligence';
@@ -134,10 +134,15 @@ export function SyncProgress({ c }: { c: Connection }) {
   const parts = [`${(c.imported ?? 0).toLocaleString()} message${c.imported === 1 ? '' : 's'} imported`];
   if (c.progress?.listed != null && (phase === 'initial_in_progress' || phase === 'initial_interrupted' || phase === 'full_resync_in_progress')) parts.push(`${c.progress.listed.toLocaleString()} listed so far in this pass`);
   if (c.lastSync?.lastSuccessAt) parts.push(`last successful sync ${fmtDate(c.lastSync.lastSuccessAt)}`);
+  // Gmail release: a sync refused by a limit (mailbox too large, server capacity, memory) says why.
+  const limit = phase === 'failed' && c.lastSync?.code && RELEASE_REASONS.has(c.lastSync.code) ? c.lastSync.error : null;
   return (
-    <p className="text-micro text-foreground-secondary" data-testid="sync-phase">
-      <span className={phase === 'failed' ? 'text-danger' : 'text-foreground'}>{PHASE_TEXT[phase]}</span> · {parts.join(' · ')}
-    </p>
+    <>
+      <p className="text-micro text-foreground-secondary" data-testid="sync-phase">
+        <span className={phase === 'failed' ? 'text-danger' : 'text-foreground'}>{PHASE_TEXT[phase]}</span> · {parts.join(' · ')}
+      </p>
+      {limit && <p className="text-micro text-danger" role="alert" data-testid="sync-limit">{limit}</p>}
+    </>
   );
 }
 

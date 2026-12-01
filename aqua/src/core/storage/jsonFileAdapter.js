@@ -118,6 +118,38 @@ export function createJsonFileAdapter() {
       }
     },
 
+    /**
+     * 2026-11-28 (Gmail Phase 4E) — the same temp-then-rename write, fed PIECE BY PIECE:
+     * `produce(emit)` calls emit(string) as often as it likes; pieces are buffered to ~1 MB and
+     * written to the temp file, which is fsynced and renamed exactly like writeSync. A large
+     * store is never held as one string (V8 keeps a string with any non-Latin-1 character at
+     * 2 bytes/char: a 48 MB store was a ~97 MB string and an ordinary save hit the heap limit).
+     * Returns the UTF-8 byte length written.
+     */
+    writeChunksSync(key, produce) {
+      const tmp = tmpPathFor(key);
+      let fd = null, bytes = 0, pending = [], pendingLen = 0;
+      const drain = () => {
+        if (!pendingLen) return;
+        const buf = Buffer.from(pending.join(''), 'utf8');
+        for (let off = 0; off < buf.length;) off += fs.writeSync(fd, buf, off, buf.length - off);
+        bytes += buf.length; pending = []; pendingLen = 0;
+      };
+      try {
+        fd = fs.openSync(tmp, 'w');
+        produce(s => { if (!s) return; pending.push(s); pendingLen += s.length; if (pendingLen >= 1 << 20) drain(); });
+        drain();
+        fs.fsyncSync(fd);
+        fs.closeSync(fd); fd = null;
+        renameSyncWithRetry(tmp, key);
+        return bytes;
+      } catch (err) {
+        if (fd != null) { try { fs.closeSync(fd); } catch { /* already closed */ } }
+        try { fs.unlinkSync(tmp); } catch { /* temp may not exist */ }
+        throw err;
+      }
+    },
+
     copySync(from, to) { fs.copyFileSync(from, to); },
   };
 }

@@ -53,8 +53,10 @@ import {
   externalIdentity, sourcePrefixes, itemPrefixes, assertSourceRef, isExternalFileId,
 } from './externalIdentity.js';
 import { ownerLogId } from '../core/logSafety.js';
-import { dataClassOfSource } from '../core/dataClass.js';
+import { dataClassOfSource, isUnrestricted } from '../core/dataClass.js';
 import { runWithDataClass } from '../core/egressGuard.js';
+import { eraseUkoContent } from './ukoErasure.js';
+import { scopeErased } from './erasureLedger.js';
 
 // ── Limits (per owner, all sources together) ─────────────────────────────────
 // Deterministic behaviour at a limit: resources are considered in the order the
@@ -81,6 +83,34 @@ function withOwnerLock(ownerId, fn) {
   locks.set(ownerId, tail);
   tail.then(() => { if (locks.get(ownerId) === tail) locks.delete(ownerId); });
   return run;
+}
+
+/**
+ * Run `fn` under this owner's external-source lock — the lock every sync import and every
+ * source/resource deletion takes. Gmail re-extraction (connect/gmail/emailGenerations.js)
+ * runs under it, so it is serialised with a sync and with a disconnect.
+ */
+/**
+ * Gmail Phase 4K: a sync that REPLACES a resource ingests the new version under a new object id
+ * and only then removes the old version(s) (removeItemArtifacts → sweep → ukoStore.removeUKO) —
+ * not an erasure: no ledger entry, no copy scrub, so a superseded version stays in the store's
+ * local backup and the mirror's preserved copies / superseded parts. A listener registered here
+ * (connect/gmail/emailGenerations.js) is told, at the end of a Gmail sync, which object ids that
+ * sync actually removed, and schedules a durable per-source cleanup of every copy.
+ */
+let supersededListener = null;
+export function onVersionsSuperseded(fn) { supersededListener = typeof fn === 'function' ? fn : null; }
+
+// Phase 4L: TESTS ONLY — an async hook run at each await of a sync import ('locked',
+// 'afterUnchangedCleanup', 'afterDeletionCheck', 'afterIngest', 'afterReplaceCleanup',
+// 'beforeReturn', 'afterFlush'; files/fileEngine.js adds 'ingest:*'): e.g. an account purge
+// completing there. Null in production: no extra await.
+let syncAwaitHook = null;
+export function __setSyncAwaitHookForTests(fn) { syncAwaitHook = typeof fn === 'function' ? fn : null; }
+
+export function withExternalOwnerLock(ownerId, fn) {
+  assertOwner(ownerId);
+  return withOwnerLock(ownerId, fn);
 }
 
 function assertOwner(ownerId) {
@@ -172,6 +202,7 @@ export function syncExternalResources({ ownerId, sourceId, resources = [], obser
   return runWithDataClass(dataClassOfSource(sourceId),
     () => withOwnerLock(ownerId, async () => {
       const seen = observedAt !== undefined ? observedAt : await observeSource(ownerId, sourceId, deps);
+      if (syncAwaitHook) await syncAwaitHook('locked');
       return syncLocked({ ownerId, sourceId, resources, observedAt: seen, deps });
     }));
 }
@@ -198,12 +229,21 @@ export async function observeSource(ownerId, sourceId, deps = {}) {
 let externalUnderstandingForTests = false;
 export function __setExternalUnderstandingForTests(on) { externalUnderstandingForTests = on === true; }
 
+// Phase 4L: an account purge takes no owner lock — it can complete while this sync awaits (the
+// unchanged-version cleanup, the deletion-record check, the ingest, the old-version cleanup).
+// ukoStore.saveUKO refuses the erased content itself; these checks stop the sync from touching
+// any store for the erased owner/source afterwards (its cleanups would re-create empty owner
+// buckets — evidence, PIC, graph — that name a deleted account). No await between check and use.
+const ERASED = 'source-deleted: erased while this sync was running';   // the existing 'source-deleted' reason family
+const erasedScope = (ownerId, sourceId) => scopeErased(ownerId, sourcePrefixes(sourceId).ukoPrefix, dataClassOfSource(sourceId));
+
 async function syncLocked({ ownerId, sourceId, resources, observedAt = null, deps }) {
   // One outcome per input resource, reported in the caller's order (deterministic),
   // whatever order the ingest completes in.
   const slots = new Array(resources.length);
   const seen = new Set();
   const queue = [];   // accepted for ingest: { externalId, name, buffer, ident, meta, previous }
+  const superseded = [];   // Phase 4K: object ids of versions this sync removed (replaced or stale)
 
   // Budget as it stands, then as this call claims it, in order.
   // 2026-11-23 (founder decision): a Gmail mailbox is imported completely — no
@@ -215,6 +255,7 @@ async function syncLocked({ ownerId, sourceId, resources, observedAt = null, dep
 
   for (const [i, r] of resources.entries()) {
     const reject = (reason, externalId = r?.externalId ?? null) => { slots[i] = { externalId, status: 'rejected', reason }; };
+    if (erasedScope(ownerId, sourceId)) { reject(ERASED); continue; }
     if (i >= EXTERNAL_LIMITS.resourcesPerSync) { reject('limit:resources-per-sync'); continue; }
     try { assertSourceRef(sourceId, r?.externalId); } catch (err) { reject(`invalid:${err.message}`); continue; }
     if (seen.has(r.externalId)) { reject('duplicate:externalId-in-batch'); continue; }
@@ -236,6 +277,8 @@ async function syncLocked({ ownerId, sourceId, resources, observedAt = null, dep
       // Identical content: nothing to ingest. Tidy any stale version or a
       // crashed sync's leftovers for this resource, keeping the live one.
       const cleaned = await removeItemArtifacts(ownerId, sourceId, r.externalId, { keepUkoId: ident.ukoId, keepFileKey: ident.fileKey });
+      superseded.push(...(cleaned.removedUkoIds ?? []));
+      if (syncAwaitHook) await syncAwaitHook('afterUnchangedCleanup');
       slots[i] = { externalId: r.externalId, status: 'unchanged', ukoId: ident.ukoId, ...(cleaned.removedUkoIds.length ? { cleaned: cleaned.removedUkoIds.length } : {}) };
       continue;
     }
@@ -266,9 +309,12 @@ async function syncLocked({ ownerId, sourceId, resources, observedAt = null, dep
     let checkError = null;
     try { deleted = await externalResourcesDeletedForImport(ownerId, queue.map(q => q.ident.ukoId), observedAt, deps.observation ?? {}); }
     catch (err) { checkError = err; }
+    if (syncAwaitHook) await syncAwaitHook('afterDeletionCheck');
+    const erased = erasedScope(ownerId, sourceId);
     for (let k = queue.length - 1; k >= 0; k--) {
       const q = queue[k];
-      if (checkError) slots[q.slot] = { externalId: q.externalId, status: 'failed', reason: 'deletion records could not be checked; import refused' };
+      if (erased) slots[q.slot] = { externalId: q.externalId, status: 'rejected', reason: ERASED };
+      else if (checkError) slots[q.slot] = { externalId: q.externalId, status: 'failed', reason: 'deletion records could not be checked; import refused' };
       else if (deleted?.has(q.ident.ukoId)) slots[q.slot] = { externalId: q.externalId, status: 'rejected', reason: 'source-deleted: removed after this sync started' };
       else continue;
       queue.splice(k, 1);
@@ -292,15 +338,19 @@ async function syncLocked({ ownerId, sourceId, resources, observedAt = null, dep
     } catch (err) {
       ingestError = err;
     }
+    if (syncAwaitHook) await syncAwaitHook('afterIngest');
 
     let replaced = false;
     for (const q of queue) {
+      if (erasedScope(ownerId, sourceId)) { slots[q.slot] = { externalId: q.externalId, status: 'rejected', reason: ERASED }; continue; }   // nothing to clean: the erasure removed it all
       const stored = ukoStore.getUKO(ownerId, q.ident.ukoId, { includeRestricted: true });
       if (stored) {
         // The new version is in. Only now remove the old version(s) and any
         // leftovers of this resource — a failed update never loses the old one.
         const cleaned = await removeItemArtifacts(ownerId, sourceId, q.externalId, { keepUkoId: q.ident.ukoId, keepFileKey: q.ident.fileKey, rebuild: false });
         if (cleaned.removedUkoIds.length) replaced = true;
+        superseded.push(...cleaned.removedUkoIds);
+        if (syncAwaitHook) await syncAwaitHook('afterReplaceCleanup');
         slots[q.slot] = { externalId: q.externalId, status: q.previous.length ? 'updated' : 'created', ukoId: q.ident.ukoId };
       } else {
         // Failed: remove whatever this attempt wrote (only THIS version's ids).
@@ -310,9 +360,15 @@ async function syncLocked({ ownerId, sourceId, resources, observedAt = null, dep
         replaced = true;   // partial artefacts may have reached the graph
       }
     }
-    if (replaced) rebuildGraphSafely(ownerId);
+    if (replaced && !erasedScope(ownerId, sourceId)) rebuildGraphSafely(ownerId);
   }
 
+  if (syncAwaitHook) await syncAwaitHook('beforeReturn');
+  // Phase 4K: only when this sync actually removed an existing version (never for a pure add).
+  if (superseded.length && supersededListener && dataClassOfSource(sourceId) === 'external:gmail' && !erasedScope(ownerId, sourceId)) {
+    try { supersededListener({ ownerId, sourceId, ukoPrefix: sourcePrefixes(sourceId).ukoPrefix, removedIds: [...new Set(superseded)] }); }
+    catch (err) { console.warn(`[EXTERNAL] superseded-version cleanup not scheduled: ${String(err?.message ?? err).slice(0, 160)}`); }
+  }
   const results = slots.filter(Boolean);
   const summary = results.reduce((m, r) => (m[r.status] = (m[r.status] ?? 0) + 1, m), {});
   console.log(`[EXTERNAL] sync source=#${sourcePrefixes(sourceId).ukoPrefix.slice(4, 10)} owner=${ownerLogId(ownerId)} ${JSON.stringify(summary)}`);
@@ -336,6 +392,7 @@ async function syncLocked({ ownerId, sourceId, resources, observedAt = null, dep
  */
 export async function flushImports() {
   await ukoStore.flushUKOStore();
+  if (syncAwaitHook) await syncAwaitHook('afterFlush');
 }
 
 export function deleteExternalSource(ownerId, sourceId) {
@@ -343,10 +400,31 @@ export function deleteExternalSource(ownerId, sourceId) {
   assertSourceRef(sourceId);
   return runWithDataClass(dataClassOfSource(sourceId), () => withOwnerLock(ownerId, async () => {
     const { ukoPrefix, keyPrefix } = sourcePrefixes(sourceId);
-    const report = await sweep(ownerId, { ukoPrefix, keyPrefix });
-    console.log(`[EXTERNAL] delete-source source=#${ukoPrefix.slice(4, 10)} owner=${ownerLogId(ownerId)} ukos=${report.removed.ukos} facts=${report.removed.facts} complete=${report.complete}`);
+    const report = await sweepRestrictedAware(ownerId, sourceId, { ukoPrefix, keyPrefix }, 'source-deleted', 'now');
+    console.log(`[EXTERNAL] delete-source source=#${ukoPrefix.slice(4, 10)} owner=${ownerLogId(ownerId)} ukos=${report.removed.ukos} facts=${report.removed.facts} complete=${report.complete}${report.mirror ? ` mirror=${report.mirror.complete ? 'clean' : 'incomplete'}` : ''}`);
     return { sourceId, ...report };
   }));
+}
+
+/**
+ * Gmail F1 (2026-11-28): a RESTRICTED source's content (external:gmail) is erased from
+ * every copy the store keeps — the erasure ledger, the mirror's live doc, its preserved
+ * copies and the local backup files (files/ukoErasure.js). The deletion is complete only
+ * when all of that is done; `remaining.mirror` = 1 otherwise (disconnect then stays
+ * `disconnect_incomplete` and a repeat finishes it). Unrestricted sources: unchanged.
+ */
+async function sweepRestrictedAware(ownerId, sourceId, prefixes, reason, scrub) {
+  const dataClass = dataClassOfSource(sourceId);
+  if (isUnrestricted(dataClass)) return sweep(ownerId, prefixes);
+  const er = await eraseUkoContent({ ownerId, ukoPrefix: prefixes.ukoPrefix, dataClass, reason, scrub, removeLocal: () => sweep(ownerId, prefixes) });
+  const report = er.local ?? { removed: {}, remaining: null, complete: false, errors: [], removedUkoIds: [], removedFactIds: [] };
+  const remaining = report.remaining ? { ...report.remaining, mirror: er.complete ? 0 : 1 } : report.remaining;
+  return {
+    ...report, remaining,
+    complete: report.complete === true && er.complete,
+    errors: [...(report.errors ?? []), ...er.errors],
+    mirror: { complete: er.complete, ...er.mirror },
+  };
 }
 
 /** Delete one resource (every version) of one source. Same guarantees as deleteExternalSource. */
@@ -355,7 +433,8 @@ export function deleteExternalResource(ownerId, sourceId, externalId) {
   assertSourceRef(sourceId, externalId);
   return runWithDataClass(dataClassOfSource(sourceId), () => withOwnerLock(ownerId, async () => {
     const { ukoPrefix, keyPrefix } = itemPrefixes(sourceId, externalId);
-    return { sourceId, externalId, ...(await sweep(ownerId, { ukoPrefix, keyPrefix })) };
+    // Restricted: recorded + filtered at once; the mirror scrub is deferred (one per burst).
+    return { sourceId, externalId, ...(await sweepRestrictedAware(ownerId, sourceId, { ukoPrefix, keyPrefix }, 'resource-deleted', 'deferred')) };
   }));
 }
 

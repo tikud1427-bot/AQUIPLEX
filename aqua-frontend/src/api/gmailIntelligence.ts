@@ -89,7 +89,7 @@ export interface Connection {
   initialSyncComplete?: boolean;
   /** An unfinished full listing: messages listed so far in this pass (Gmail's own total is only an estimate; never shown as a percentage). */
   progress?: { listed?: number | null } | null;
-  lastSync: { state?: string; finishedAt?: string; startedAt?: string; error?: string; lastSuccessAt?: string | null } | null;
+  lastSync: { state?: string; finishedAt?: string; startedAt?: string; error?: string; lastSuccessAt?: string | null; code?: string } | null;
 }
 
 /** 'unavailable' = Gmail Connect is not enabled on this server (the routes answer 404). */
@@ -127,6 +127,12 @@ export async function askEmail(question: string): Promise<Answer> {
 /* Connection controls (finalization) — the existing owner-scoped routes. The
    connect start is a full-page navigation: the server stores the OAuth state in
    the session and redirects to Google; the callback returns to /aqua/email. */
+/** Server refusal codes whose message is fixed, user-facing text (aqua/src/connect/gmail/gmailRelease.js). */
+export const RELEASE_REASONS = new Set([
+  'STORAGE_SETUP_FAILED', 'STORE_PARTITIONS_UNSUPPORTED', 'CREDENTIAL_KEY_UNAVAILABLE', 'GMAIL_STORAGE_STARTING', 'STORAGE_MIGRATION_INCOMPLETE',
+  'SINGLE_INSTANCE_REQUIRED', 'INSTANCE_NOT_CONFIRMED', 'INSTANCE_NOT_WRITER', 'MULTIPLE_INSTANCES_DETECTED', 'ANOTHER_INSTANCE_ACTIVE',
+  'MAILBOX_TOO_LARGE', 'GMAIL_CAPACITY_REACHED', 'MEMORY_PRESSURE',
+]);
 export const gmailConnectStartUrl = () => `${API_BASE_URL}${BASE}/gmail/start`;
 export type ConnectionAction = 'sync' | 'pause' | 'resume' | 'revoke' | 'disconnect';
 export async function connectionAction(connectionId: string, action: ConnectionAction): Promise<void> {
@@ -135,6 +141,15 @@ export async function connectionAction(connectionId: string, action: ConnectionA
     if (action === 'disconnect') await apiClient.delete(url);
     else await apiClient.post(`${url}/${action}`, action === 'sync' ? { mode: 'auto' } : undefined);
   } catch (err) {
+    // Gmail release (2026-12-01): the server refuses with a fixed, user-facing reason when Gmail
+    // cannot run safely right now (storage starting, single-instance check, migration pending).
+    if (axios.isAxiosError(err) && err.response?.status === 503) {
+      const data = err.response.data as { reason?: string; error?: string } | undefined;
+      if (data?.reason && RELEASE_REASONS.has(data.reason) && typeof data.error === 'string') throw new EmailApiError('error', data.error);
+    }
+    if (axios.isAxiosError(err) && err.response?.status === 409 && (err.response.data as { reason?: string; error?: string } | undefined)?.error?.startsWith('another sync')) {
+      throw new EmailApiError('error', 'Another Gmail sync of your account is running. Try again when it finishes.');
+    }
     if (axios.isAxiosError(err) && err.response?.status === 409) {
       const reason = (err.response.data as { reason?: string } | undefined)?.reason;
       throw new EmailApiError('error', reason === 'PAUSED' ? 'Sync is paused for this connection.' : 'This connection cannot do that right now. Reconnect Gmail if access was revoked.');

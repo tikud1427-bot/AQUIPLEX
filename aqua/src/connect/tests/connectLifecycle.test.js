@@ -186,7 +186,10 @@ describe('fake connector lifecycle', () => {
     s.world.failFetch('bad', { times: 1, transient: false });
     const r1 = await s.service.sync({ userId: s.userId, connectionId: s.conn.connectionId });
     assert.equal(r1.lastSync.state, 'partial');
-    assert.deepEqual(r1.lastSync.failed.map(f => f.externalId), ['bad']);
+    // Phase 4D: diagnostics carry a keyed ref (vault-derived, owner + connection bound), never the raw id.
+    const refs = s.vault.idRefs({ ownerId: s.owner, connectionId: s.conn.connectionId });
+    assert.deepEqual(r1.lastSync.failed.map(f => f.ref), [refs.ref('bad')]);
+    assert.ok(!JSON.stringify(r1.lastSync.failed).includes('"bad"'), 'no raw id in the diagnostics');
     assert.equal(r1.lastSync.counts.created, 2);
     const c1 = (await s.service.getConnection({ userId: s.userId, connectionId: s.conn.connectionId }));
     assert.equal(c1.lastSync.state, 'partial');

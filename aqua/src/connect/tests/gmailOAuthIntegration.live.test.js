@@ -105,6 +105,18 @@ function startFakeGoogle() {
           try { return json(res, 200, await mock.transport.getProfile(String(req.headers.authorization ?? '').replace(/^Bearer /, ''))); }
           catch (e) { return json(res, e?.status ?? 500, { error: { code: e?.status ?? 500 } }); }
         }
+        // Gmail release (2026-12-01): the read-only mailbox endpoints a sync uses, over the same mock.
+        if (host === 'gmail.googleapis.com' && req.method === 'GET' && /^\/gmail\/v1\/users\/me\/(messages|messages\/[A-Za-z0-9]{1,64}|history)$/.test(p)) {
+          const token = String(req.headers.authorization ?? '').replace(/^Bearer /, '');
+          const sub = p.slice('/gmail/v1/users/me'.length);
+          const q = k => u.searchParams.get(k) ?? undefined;
+          googleRequests.push({ host, path: sub.startsWith('/messages/') ? '/messages/:id' : sub, bearer: /^Bearer \S+$/.test(req.headers.authorization ?? ''), read: true });
+          try {
+            if (sub === '/messages') return json(res, 200, await mock.transport.listMessages(token, { pageToken: q('pageToken'), maxResults: Number(q('maxResults')) || 100, includeSpamTrash: q('includeSpamTrash') === 'true' }));
+            if (sub === '/history') return json(res, 200, await mock.transport.listHistory(token, { startHistoryId: q('startHistoryId'), pageToken: q('pageToken') }));
+            return json(res, 200, await mock.transport.getMessage(token, sub.slice('/messages/'.length), { format: q('format') ?? 'full' }));
+          } catch (e) { return json(res, e?.status ?? 500, { error: { code: e?.status ?? 500 } }); }
+        }
         googleRequests.push({ host, path: p, method: req.method, unexpected: true });
         return json(res, 404, {});
       } catch { return json(res, 500, {}); }
@@ -206,6 +218,7 @@ describe('F1 · Gmail OAuth through the real index.js → aqua/router.js → con
       APP_URL: ORIGIN, ALLOWED_ORIGINS: ORIGIN,
       AQUA_GMAIL_CONNECT: 'on', AQUA_GMAIL_CLIENT_ID: CLIENT_ID, AQUA_GMAIL_CLIENT_SECRET: CLIENT_SECRET, AQUA_GMAIL_REDIRECT_URI: REDIRECT,
       AQUA_CONNECTOR_KEY: CONNECTOR_KEY.toString('base64'),
+      AQUA_GMAIL_SINGLE_INSTANCE: '1',   // Gmail release (2026-12-01): one process, the mirror off — the operator declaration Gmail requires
       AQUA_LOG_PSEUDONYM_KEY: crypto.randomBytes(32).toString('hex'),
       AQUA_DATA_DIR: path.join(tmp, 'data'), AQUA_ARTIFACTS_DIR: path.join(tmp, 'artifacts'),
       AQUA_DISABLE_MONGO_MIRROR: '1', AQUA_EMBEDDINGS: 'off',
@@ -313,8 +326,10 @@ describe('F1 · Gmail OAuth through the real index.js → aqua/router.js → con
     const exchanges = googleRequests.filter(g => g.path === '/token').length;
     assert.deepEqual(await callback(a, { state: p.state, code }), { result: 'failed', reason: 'STATE_INVALID' });
     assert.equal(googleRequests.filter(g => g.path === '/token').length, exchanges);
-    const second = Object.keys((await setDoc(users.alice.owner)).connections).find(k => k !== users.alice.connectionId);
-    users.alice.second = second;
+    // Gmail Phase 2: a reconnect of the SAME Google account refreshes the existing record (no second connection).
+    const d = await setDoc(users.alice.owner);
+    assert.deepEqual(Object.keys(d.connections), [users.alice.connectionId], 'the reconnect refreshed the existing connection');
+    users.alice.creds = vaultMod.createCredentialVault({ key: CONNECTOR_KEY }).open(d.connections[users.alice.connectionId].credentials, { ownerId: users.alice.owner, connectionId: users.alice.connectionId, connectorId: 'gmail' });
   });
 
   test('owner isolation through the real app: Bob cannot see, revoke or delete Alice\'s connection; Alice\'s state is useless in Bob\'s session', async () => {
@@ -326,7 +341,7 @@ describe('F1 · Gmail OAuth through the real index.js → aqua/router.js → con
     const p = await startFlow(users.alice.browser);
     assert.deepEqual(await callback(b, { state: p.state, code: consent(p) }), { result: 'failed', reason: 'STATE_INVALID' });
     assert.equal(await setDoc(users.bob.owner), null, 'nothing written for Bob');
-    assert.equal(Object.keys((await setDoc(users.alice.owner)).connections).length, 2);
+    assert.equal(Object.keys((await setDoc(users.alice.owner)).connections).length, 1, 'Alice still has exactly her one connection');
   });
 
   test('cross-site POST without our Origin is refused by the real same-origin guard', async () => {
@@ -335,23 +350,74 @@ describe('F1 · Gmail OAuth through the real index.js → aqua/router.js → con
     assert.equal((await setDoc(users.alice.owner)).connections[users.alice.connectionId].status, 'active');
   });
 
+  test('Gmail release: sync through the real app — bodies stored ENCRYPTED only (store holds references, segments hold ciphertext); status and the model-free Email API work', async () => {
+    const F = await import(pathToFileURL(path.join(AQUA, 'src/connect/testing/gmailFixtures.js')).href);
+    const SENT = 'Seven violet kites drift above the granary roof tonight.';
+    for (const [i, text] of [[1, `I'll send the deck by Monday. We decided to use Postgres for storage. ${SENT}`], [2, 'The launch is March 15.'], [3, 'Raj, please review the budget by Friday.']]) {
+      mock.addMessage(MAILBOX, F.buildMessage({ id: `18f000000000000${i}`, threadId: `thr-rel-${i}`, date: 'Mon, 5 Jan 2026 09:00:00 +0000', headers: { From: 'Priya Sharma <priya@acme.example>', To: 'Raj Mehta <raj@acme.example>', Subject: 'Launch plan', 'Message-ID': `<rel${i}@acme.example>` }, text }));
+    }
+    const a = users.alice.browser;
+    const id = users.alice.connectionId;
+    const st0 = await a.get('/api/aqua/connect/gmail/status');
+    assert.deepEqual([st0.status, st0.body.storage, st0.body.available], [200, 'encrypted', true], st0.text);
+    const s = await a.post(`/api/aqua/connect/connections/${id}/sync`, { origin: ORIGIN });
+    assert.equal(s.status, 202, s.text);
+    let conn;
+    for (const deadline = Date.now() + 60_000; ;) {
+      conn = (await a.get(`/api/aqua/connect/connections/${id}`)).body.connection;
+      if (!conn.syncing && conn.lastSync?.state && conn.lastSync.state !== 'running') break;
+      if (Date.now() > deadline) throw new Error(`sync did not finish: ${JSON.stringify(conn.lastSync)}`);
+      await new Promise(r => setTimeout(r, 250));
+    }
+    assert.deepEqual([conn.lastSync.state, conn.imported, conn.initialSyncComplete], ['succeeded', 3, true], JSON.stringify(conn.lastSync));
+    assert.ok(googleRequests.some(g => g.read && g.path === '/messages/:id'), 'messages were read from (fake) Gmail');
+    // at rest: the store holds references only; the body is in an encrypted segment
+    const dataDir = path.join(tmp, 'data');
+    const store = JSON.parse(fs.readFileSync(path.join(dataDir, '.aqua-uko.json'), 'utf8'));
+    const mine = Object.values(store.data.owners[users.alice.owner] ?? {});
+    assert.equal(mine.length, 3);
+    assert.ok(mine.every(u => u.rawContent === undefined && u.rawRef?.v === 1), 'no body in the store');
+    const segs = fs.readdirSync(dataDir).filter(n => n.startsWith('.aqua-graw-'));
+    assert.ok(segs.length >= 1, 'encrypted raw segments exist');
+    for (const n of fs.readdirSync(dataDir)) {
+      const f = path.join(dataDir, n);
+      if (fs.statSync(f).isFile()) assert.ok(!fs.readFileSync(f, 'utf8').includes('violet kites'), `${n} holds message text in clear`);
+    }
+    const st = (await a.get('/api/aqua/connect/gmail/status')).body;
+    assert.equal(st.messagesHeld, 3);
+    const ask = await a.post('/api/aqua/connect/gmail/intelligence/ask', { origin: ORIGIN, form: { question: 'What did we decide about storage?' } });
+    assert.equal(ask.status, 200, ask.text);
+    assert.deepEqual([ask.body.modelUsed, ask.body.items.map(i => i.statement)], [false, ['We decided to use Postgres for storage.']]);
+    const ev = await a.get(`/api/aqua/connect/gmail/intelligence/evidence/${ask.body.items[0].id}`);
+    assert.match(ev.body.evidence.quote, /Postgres for storage/);
+  });
+
   test('revoke through the app: the stored refresh token is opened and revoked at Google; credentials wiped in Mongo; record kept', async () => {
     const a = users.alice.browser;
+    // the grant stored NOW (the reconnect refreshed it), opened from the production record
+    const rec0 = (await setDoc(users.alice.owner)).connections[users.alice.connectionId];
+    const stored = vaultMod.createCredentialVault({ key: CONNECTOR_KEY }).open(rec0.credentials, { ownerId: users.alice.owner, connectionId: users.alice.connectionId, connectorId: 'gmail' });
+    assert.equal(mock.grantRevoked(stored.refreshToken), false);
     const r = await a.post(`/api/aqua/connect/connections/${users.alice.connectionId}/revoke`, { origin: ORIGIN });
     assert.equal(r.status, 200, r.text);
     assert.equal(r.body.providerRevocation, 'revoked');
     assert.equal(r.body.localCredentialsDeleted, true);
-    assert.equal(mock.grantRevoked(users.alice.creds.refreshToken), true, 'Google saw the revocation of exactly the stored grant');
+    assert.equal(mock.grantRevoked(stored.refreshToken), true, 'Google saw the revocation of exactly the stored grant');
+    assert.equal((await a.get('/api/aqua/connect/gmail/status')).body.messagesHeld, 3, 'revoke keeps imported email (retention model)');
     const rec = (await setDoc(users.alice.owner)).connections[users.alice.connectionId];
     assert.equal(rec.status, 'revoked');
     assert.equal(rec.credentials, null);
     assert.ok(googleRequests.filter(g => g.path === '/revoke').every(g => g.tokenInUrl === false), 'tokens travel in the body');
   });
 
-  test('disconnect through the app: revoked at Google and the record removed from the owner document', async () => {
+  test('disconnect through the app: revoked at Google, the record removed, and the imported Gmail data (encrypted segments included) deleted', async () => {
     const a = users.alice.browser;
-    const id = users.alice.second;
+    const id = users.alice.connectionId;
+    // reconnect the revoked connection (same account → same record, active again with a new grant)
+    const p = await startFlow(a);
+    assert.deepEqual(await callback(a, { state: p.state, code: consent(p) }), { result: 'connected', reason: null });
     const rec = (await setDoc(users.alice.owner)).connections[id];
+    assert.equal(rec.status, 'active');
     const creds = vaultMod.createCredentialVault({ key: CONNECTOR_KEY }).open(rec.credentials, { ownerId: users.alice.owner, connectionId: id, connectorId: 'gmail' });
     const r = await a.del(`/api/aqua/connect/connections/${id}`, { origin: ORIGIN });
     assert.equal(r.status, 200, r.text);
@@ -360,7 +426,14 @@ describe('F1 · Gmail OAuth through the real index.js → aqua/router.js → con
     assert.equal(mock.grantRevoked(creds.refreshToken), true);
     const d = await setDoc(users.alice.owner);
     assert.equal(d.connections[id], undefined);
-    assert.ok(d.connections[users.alice.connectionId], 'the other connection is untouched');
+    assert.deepEqual(Object.keys(d.connections), [], 'no connection left');
+    // the imported email is gone: not in the Email API, not in the store, no encrypted segment left
+    assert.equal((await a.get('/api/aqua/connect/gmail/intelligence/overview')).body.counts.items, 0);
+    assert.equal((await a.get('/api/aqua/connect/gmail/status')).body.messagesHeld, 0);
+    const dataDir = path.join(tmp, 'data');
+    const store = JSON.parse(fs.readFileSync(path.join(dataDir, '.aqua-uko.json'), 'utf8'));
+    assert.equal(Object.keys(store.data.owners[users.alice.owner] ?? {}).length, 0, 'no Gmail object left in the store');
+    assert.deepEqual(fs.readdirSync(dataDir).filter(n => n.startsWith('.aqua-graw-') || n.startsWith('.aqua-groll-')), [], 'no encrypted segment left');
   });
 
   test('F2 through the app: Google issues tokens, the profile call fails → the callback fails AND the grant is revoked; nothing stored', async () => {

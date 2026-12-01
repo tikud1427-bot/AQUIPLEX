@@ -226,4 +226,30 @@ describe('Email page — sync progress (complete mailbox import)', () => {
     expect(await show({ syncPhase: 'failed', imported: 10, lastSync: { state: 'failed', finishedAt: '2026-01-06T09:00:00.000Z' } })).toMatch(/Last sync failed/);
     expect(await show({ syncPhase: 'paused', syncPaused: true, imported: 10 })).toMatch(/Sync paused · 10 messages imported/);
   });
+
+  it('Gmail release: a sync refused by a limit says why; other failure text is not shown', async () => {
+    await show({ syncPhase: 'failed', imported: 0, lastSync: { state: 'failed', code: 'MAILBOX_TOO_LARGE', error: 'This mailbox has about 9000 messages; this release supports up to 2000 per account. Nothing beyond the limit was imported.', finishedAt: '2026-01-06T09:00:00.000Z' } });
+    expect((await screen.findByTestId('sync-limit')).textContent).toMatch(/supports up to 2000 per account/);
+    await show({ syncPhase: 'failed', imported: 10, lastSync: { state: 'failed', error: 'discovery failed: internal detail', finishedAt: '2026-01-06T09:00:00.000Z' } });
+    expect(screen.queryByTestId('sync-limit')).toBeNull();
+    expect(document.body.textContent).not.toMatch(/internal detail/);
+  });
+});
+
+describe('Gmail release — connection action refusals (API client)', () => {
+  it('a 503 with a release reason surfaces the server\'s fixed text; BUSY is explained; anything else stays generic', async () => {
+    const real = await vi.importActual<typeof import('@/api/gmailIntelligence')>('@/api/gmailIntelligence');
+    const { apiClient } = await import('@/api/client');
+    const axios = (await import('axios')).default;
+    const reject = (status: number, data: unknown) => Promise.reject(Object.assign(new axios.AxiosError('x'), { response: { status, data } }));
+    const post = vi.spyOn(apiClient, 'post');
+    try {
+      post.mockImplementationOnce(() => reject(503, { reason: 'SINGLE_INSTANCE_REQUIRED', error: 'Gmail requires a single-instance deployment.' }));
+      await expect(real.connectionAction('conn_1', 'sync')).rejects.toThrow('Gmail requires a single-instance deployment.');
+      post.mockImplementationOnce(() => reject(409, { error: 'another sync of this account is running; try again when it finishes' }));
+      await expect(real.connectionAction('conn_1', 'sync')).rejects.toThrow(/Another Gmail sync of your account is running/);
+      post.mockImplementationOnce(() => reject(503, { reason: 'SOMETHING_ELSE', error: 'raw server detail' }));
+      await expect(real.connectionAction('conn_1', 'sync')).rejects.toThrow('That did not work. Try again.');
+    } finally { post.mockRestore(); }
+  });
 });

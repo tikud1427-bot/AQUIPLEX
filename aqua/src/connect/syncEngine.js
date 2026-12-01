@@ -158,6 +158,10 @@ const removalKey = ids => crypto.createHash('sha256').update([...ids].sort().joi
  *        position after a batch (throws err.stopped when the connection is no longer active)
  * @param {() => boolean} [a.shouldStop]  2026-11-23: a pause / revoke / disconnect is waiting (checked before every fetch)
  * @param {() => number} [a.now]  clock (ms); injected so the confirmation interval is testable
+ * @param {(q: { phase: 'estimate'|'batch', estimate?: number, newCount?: number }) => (null|{ code: string, error: string }|Promise<null|{ code: string, error: string }>)} [a.admit]
+ *        2026-12-01 (Gmail release): capacity admission — asked with a fresh full listing's size estimate
+ *        (before anything is fetched) and before every batch that would add NEW resources. A refusal ends
+ *        the run as FAILED with its code; what earlier batches imported is durable and its position kept.
  * @returns {Promise<{ lastSync, checkpoint, fullSync, pendingDeletion, authFailed: boolean, aborted: boolean }>}
  */
 export function runSync(args) {
@@ -170,7 +174,8 @@ export function runSync(args) {
 
 async function runSyncScoped({
   ownerId, conn, connector, ctx, secrets = [], mode = 'auto', external = externalDefault, retry = {},
-  guard = null, confirmMassDeletion = false, limits = SYNC_LIMITS, now: clock = Date.now, persistProgress = null, shouldStop = null,
+  guard = null, confirmMassDeletion = false, limits = SYNC_LIMITS, now: clock = Date.now, persistProgress = null, shouldStop = null, idRef = null,
+  admit = null,
 }) {
   const started = clock();
   // Phase 4B: RECOVERED retries are recorded too (the first real sync recovered from three
@@ -207,10 +212,30 @@ async function runSyncScoped({
   // Failures (retryable) dirty a pass; rejections are deterministic (too large, invalid,
   // deleted since the sync started) and are reported in counts.rejected / `failed`, not retried.
   const passDirty = () => pass?.dirty === true || counts.failed > 0;
+  // Phase 4D: with `idRef` (connectService: vault.idRefs), stored records carry keyed refs,
+  // never raw source ids (a Gmail message id is a stable pointer into the mailbox).
+  const diag = id => (id == null ? (idRef ? { ref: null } : { externalId: null }) : idRef ? { ref: idRef.ref(String(id)) } : { externalId: String(id).slice(0, 200) });
+  // A reason is free text (an error message): under idRef the raw id is replaced in it too.
+  const reasonOf = (externalId, reason) => {
+    let r = scrub(reason);
+    if (idRef && externalId != null && String(externalId).length >= 4) r = r.split(String(externalId)).join(idRef.ref(String(externalId)));
+    return r.slice(0, 300);
+  };
   const fail = (externalId, reason) => {
     counts.failed++;
-    if (failed.length < limits.maxFailedReported) failed.push({ externalId: externalId == null ? null : String(externalId).slice(0, 200), reason: scrub(reason).slice(0, 300) });
+    if (failed.length < limits.maxFailedReported) failed.push({ ...diag(externalId), reason: reasonOf(externalId, reason) });
   };
+  // seenHeld: the held resources a multi-run pass has seen listed (removal judgement at its end).
+  // Stored as refs under idRef. Legacy raw entries are converted; refs made under ANOTHER key can
+  // never match, so such a pass is "seen-stale": it may not judge removals by absence (only a
+  // removal the source confirmed at fetch time applies), and the next complete pass judges again.
+  const seenKey = id => (idRef ? idRef.ref(String(id)) : id);
+  let seenStale = pass?.seenStale === true;
+  const priorSeen = new Set();
+  for (const e of pass?.seenHeld ?? []) {
+    if (idRef && idRef.isRef(e)) { if (idRef.isCurrent(e)) priorSeen.add(e); else seenStale = true; }
+    else priorSeen.add(seenKey(e));
+  }
   // A failed or aborted run keeps its positions but RESETS any pending mass
   // deletion: the confirmation sequence must be two complete listings with
   // nothing failed in between (Phase 1b.2).
@@ -255,10 +280,17 @@ async function runSyncScoped({
     const have = held.get(ref.externalId);
     return !(have && ref.version && have.version === ref.version);
   };
+  let refusal = null;   // 2026-12-01: a capacity refusal (admit) — the run ends failed with its code
   const listFull = async () => {
     const pending = new Set();
     for (let page = 0; page < limits.maxPages; page++) {
       const r = await withRetry(() => connector.listResources(ctx, { cursor }), retryOpts);
+      // A FRESH full listing (not a resumed pass) is admitted on the source's size estimate
+      // before anything is fetched: a mailbox over the limit is refused with nothing imported.
+      if (page === 0 && !pass && typeof admit === 'function' && Number.isFinite(r?.sizeEstimate)) {
+        refusal = await admit({ phase: 'estimate', estimate: r.sizeEstimate });
+        if (refusal) return;
+      }
       const ids = [];
       for (const ref of r?.resources ?? []) { const s = sanitizeRef(ref); if (s) { changed.push(s); ids.push(s.externalId); if (needsWork(s)) pending.add(s.externalId); } }
       cursor = r?.cursor === '' ? null : (r?.cursor ?? null);   // '' ends the listing, as before
@@ -315,6 +347,7 @@ async function runSyncScoped({
     }
     return finish({ state: 'failed', error: `discovery failed: ${scrub(err?.message ?? err)}` }, keep);
   }
+  if (refusal) return finish({ state: 'failed', code: refusal.code, error: refusal.error }, keep);
 
   // De-duplicate (last mention wins); set unchanged resources aside FIRST, then
   // bound the work (the limit counts only resources that need work).
@@ -361,6 +394,12 @@ async function runSyncScoped({
 
   for (let i = 0; i < queue.length; i += batch) {
     const chunk = queue.slice(i, i + batch);
+    // 2026-12-01: capacity admission before fetching a batch that adds new resources.
+    if (typeof admit === 'function') {
+      const fresh = chunk.filter(ref => !held.has(ref.externalId)).length;
+      const a = fresh ? await admit({ phase: 'batch', newCount: fresh }) : null;
+      if (a) return finish({ state: 'failed', code: a.code, error: a.error }, positions());
+    }
     const resources = [];
     for (const ref of chunk) {
       // A pause / revoke / disconnect is waiting: stop before the next request (cheap, in-memory).
@@ -410,7 +449,7 @@ async function runSyncScoped({
       for (const x of r?.results ?? []) {
         if (x.status in counts) counts[x.status]++;
         if (x.status === 'failed') { counts.failed--; fail(x.externalId, x.reason ?? 'import failed'); }
-        if (x.status === 'rejected' && failed.length < limits.maxFailedReported) failed.push({ externalId: x.externalId, reason: `rejected: ${x.reason}` });
+        if (x.status === 'rejected' && failed.length < limits.maxFailedReported) failed.push({ ...diag(x.externalId), reason: reasonOf(x.externalId, `rejected: ${x.reason}`) });
       }
       // Durable BEFORE anything moves on (and before the next batch is fetched).
       if (typeof external.flushImports === 'function') {
@@ -431,7 +470,7 @@ async function runSyncScoped({
         const seenIds = pages.slice(0, donePages).flatMap(p => p.ids).filter(id => now.has(id));
         const next = {
           cursor: last.cursorAfter, startedAt: pass?.startedAt ?? new Date(started).toISOString(), runs: pass?.runs ?? 0,
-          seenHeld: [...new Set([...(pass?.seenHeld ?? []), ...seenIds])], ...(passDirty() ? { dirty: true } : {}),
+          seenHeld: [...new Set([...priorSeen, ...seenIds.map(seenKey)])], ...(passDirty() ? { dirty: true } : {}), ...(seenStale ? { seenStale: true } : {}),
         };
         try { await persistProgress(next); }
         catch (err) {
@@ -450,21 +489,26 @@ async function runSyncScoped({
     proposed = [...feedRemoved, ...goneAtFetch];
   } else {
     const now = heldIds();
-    const seen = new Set([...(pass?.seenHeld ?? []), ...all.map(r => r.externalId).filter(id => now.has(id))]);
+    const seen = new Set([...priorSeen, ...all.map(r => r.externalId).filter(id => now.has(id)).map(seenKey)]);
     if (!listingComplete) {
       // `dirty`: some run of this pass failed or rejected a resource. The cursor still moves
       // on (a permanently failing message must not stall the pass), but the pass then cannot
       // complete the sync: its last run is not clean, so no checkpoint is taken from it and
       // the next run lists the source again (resources already held are re-checked, the
       // failed ones retried).
-      nextFullSync = { cursor, startedAt: pass?.startedAt ?? new Date(started).toISOString(), runs: (pass?.runs ?? 0) + 1, seenHeld: [...seen], ...(passDirty() ? { dirty: true } : {}) };
+      nextFullSync = { cursor, startedAt: pass?.startedAt ?? new Date(started).toISOString(), runs: (pass?.runs ?? 0) + 1, seenHeld: [...seen], ...(passDirty() ? { dirty: true } : {}), ...(seenStale ? { seenStale: true } : {}) };
       // (passDirty is read here, BEFORE removals below add their own failures — those are
       // judged again by the next complete listing anyway.)
       notes.push(`listing incomplete after ${limits.maxPages} page(s); the next run continues from the saved position, and deletions wait until the whole source has been listed`);
       proposed = goneAtFetch.length ? goneAtFetch : null;   // a resource confirmed gone by fetch is still a valid single deletion
     } else {
       nextFullSync = null;
-      proposed = [...[...now].filter(id => !seen.has(id)), ...goneAtFetch];
+      if (seenStale) {
+        notes.push('this pass began under a previous connector key, so absence from the listing is not judged as deletion this time; the next complete pass judges it');
+        proposed = goneAtFetch.length ? goneAtFetch : null;
+      } else {
+        proposed = [...[...now].filter(id => !seen.has(seenKey(id))), ...goneAtFetch];
+      }
     }
   }
 
@@ -477,6 +521,13 @@ async function runSyncScoped({
   const prev = conn.pendingDeletion ?? null;
   // Only a sighting recorded by a complete full listing (exact ids + time) can be confirmed.
   const prevSighting = prev && prev.origin === 'full' && Array.isArray(prev.ids) && prev.firstSeenAt ? prev : null;
+  // Phase 4D: a withheld mass deletion stores keyed refs and a key over them, never raw ids.
+  // A sighting recorded before 4D (raw ids) is compared through the same refs, so it still
+  // confirms; one recorded under a previous connector key cannot match and simply restarts
+  // the sequence (a later confirmation, never an early removal).
+  const refsOf = ids => (idRef ? ids.map(id => (idRef.isRef(id) ? id : idRef.ref(String(id)))) : ids);
+  const prevKey = !prevSighting ? null
+    : idRef && prevSighting.ids.some(id => !idRef.isRef(id)) ? removalKey(refsOf(prevSighting.ids)) : prevSighting.key;
   let nextPending = (!incremental && !listingComplete) ? null : prev;   // incomplete listing → reset
   let toRemove = [];
   let massDecision = false;   // a mass deletion confirmed by the user or by a repeated complete listing
@@ -484,16 +535,16 @@ async function runSyncScoped({
     const now = heldIds();
     const removals = [...new Set(proposed)].filter(id => now.has(id)).sort();
     if (removals.length) {
-      const key = removalKey(removals);
+      const key = removalKey(refsOf(removals));
       const isMass = removals.length >= MASS_DELETION.minCount && removals.length / Math.max(1, now.size) > MASS_DELETION.maxFraction;
-      const sameSet = fullComplete && prevSighting?.key === key;
+      const sameSet = fullComplete && prevKey === key;
       const firstSeenMs = sameSet ? Date.parse(prevSighting.firstSeenAt) : started;
       const confirmedByRepeat = sameSet && Number.isFinite(firstSeenMs) && started - firstSeenMs >= MASS_DELETION.confirmAfterMs;
       if (isMass && confirmMassDeletion !== true && !confirmedByRepeat) {
         counts.withheldRemovals = removals.length;
         if (fullComplete) {
           // First sighting, a repeat that is too early (keeps the original time), or a new set (restarts).
-          nextPending = { key, ids: removals, origin: 'full', count: removals.length, held: now.size, firstSeenAt: new Date(firstSeenMs).toISOString() };
+          nextPending = { key, ids: refsOf(removals), origin: 'full', count: removals.length, held: now.size, firstSeenAt: new Date(firstSeenMs).toISOString() };
           const at = new Date(firstSeenMs + MASS_DELETION.confirmAfterMs).toISOString();
           notes.push(`mass deletion withheld: the source no longer lists ${removals.length} of ${now.size} resource(s); applied only if a complete listing at or after ${at} proposes exactly the same set, or on explicit confirmation`);
         } else {

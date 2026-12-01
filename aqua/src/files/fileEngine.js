@@ -184,6 +184,12 @@ export async function ingestFiles({ files, ownerId = null, conversationId = null
 
 // ── Single-file lifecycle ─────────────────────────────────────────────────────
 
+// Phase 4L: TESTS ONLY — an async hook run at the awaits of one file's ingest ('ingest:afterParse',
+// 'ingest:afterKnowledge', 'ingest:beforeSave'): e.g. an account purge completing there. Null in
+// production: no extra await.
+let ingestAwaitHook = null;
+export function __setIngestAwaitHookForTests(fn) { ingestAwaitHook = typeof fn === 'function' ? fn : null; }
+
 async function ingestOne({ item, ownerId, conversationId, traceId, deps }) {
   const { name, buffer, cls, external } = item;
 
@@ -246,6 +252,7 @@ async function ingestOne({ item, ownerId, conversationId, traceId, deps }) {
         parser.parse({ name, buffer, classification: cls, deps, ownerId }));
       applyParseResult(uko, parsed);
     }
+    if (ingestAwaitHook) await ingestAwaitHook('ingest:afterParse');
     recordParserOutcome(parser.id, true);
 
     // ── Contract gate ──
@@ -257,6 +264,7 @@ async function ingestOne({ item, ownerId, conversationId, traceId, deps }) {
       await runEnrichment(uko, { deps, only: 'knowledge' });
       if (unrestricted) cacheKnowledge(uko);
     }
+    if (ingestAwaitHook) await ingestAwaitHook('ingest:afterKnowledge');
     // G1-2 — integration stages copy content into stores that carry no data
     // class and feed every prompt (file memory + its Gemini embeddings, the
     // memory engine, the search index, evidence/facts → Mind). Content a
@@ -266,6 +274,7 @@ async function ingestOne({ item, ownerId, conversationId, traceId, deps }) {
     else uko.processing.warnings.push(`integration skipped: data class ${uko.dataClass} is restricted`);
 
     finalizeUKO(uko);
+    if (ingestAwaitHook) await ingestAwaitHook('ingest:beforeSave');
     saveUKO(uko);
 
     // ── Legacy-compatible attachment (prompt injection lane, unchanged) ──

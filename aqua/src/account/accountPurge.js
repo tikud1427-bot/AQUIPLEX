@@ -38,6 +38,7 @@ import { clearAttachments } from '../upload/attachmentStore.js';
 import { deleteMind } from '../mind/mindStore.js';
 import { clearOwnerFileChunks } from '../embeddings/fileMemory.js';
 import { purgeOwner as purgeUKOs } from '../files/ukoStore.js';
+import { eraseUkoContent } from '../files/ukoErasure.js';
 import { purgeOwner as purgeEvidence } from '../files/evidenceStore.js';
 import { purgeOwner as purgeFileIndex } from '../files/fileSearchIndex.js';
 import { purgeOwner as purgeReasoningGraph } from '../reasoning/reasoningGraph.js';
@@ -177,7 +178,14 @@ export async function purgeOwnerData({ userId } = {}) {
   step(report, 'fileChunks', () => clearOwnerFileChunks(ownerId));
 
   // ── 3. File intelligence: UKOs, evidence, search index, reasoning graph ────
-  report.ukos = step(report, 'ukos', () => purgeUKOs(ownerId)) ?? 0;
+  // Gmail F1 (2026-11-28): the owner's objects are erased from every copy of the store —
+  // the mirror's live doc, its preserved copies, local backups — not only from memory and
+  // the local file (files/ukoErasure.js). Incomplete → reported in errors (the purge's
+  // existing contract), and retried at boot from the durable erasure ledger.
+  const ukoErasure = await stepAsync(report, 'ukos', () => eraseUkoContent({ ownerId, reason: 'owner-deleted', removeLocal: () => purgeUKOs(ownerId) }));
+  report.ukos = ukoErasure?.local ?? 0;
+  report.ukoErasure = ukoErasure ? { complete: ukoErasure.complete, ...ukoErasure.mirror } : null;
+  if (ukoErasure && !ukoErasure.complete) for (const e of ukoErasure.errors) report.errors.push(`ukoErasure: ${e}`);
   report.evidence = step(report, 'evidence', () => purgeEvidence(ownerId))
     ?? { facts: 0, evidence: 0 };
   report.indexedFiles = step(report, 'fileIndex', () => purgeFileIndex(ownerId)) ?? 0;

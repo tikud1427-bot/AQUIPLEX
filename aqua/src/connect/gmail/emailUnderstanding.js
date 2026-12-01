@@ -26,7 +26,10 @@
 import crypto from 'node:crypto';
 
 export const EMAIL_UNDERSTANDING_SCHEMA = 'aqua.email-understanding/v1';
-export const EXTRACTOR = Object.freeze({ id: 'email-heuristics', version: '1.0.0', kind: 'deterministic', network: false });
+// 1.1.0 (Phase 4B, 2026-11-23): prose-only language detection with an explicit 'uncertain' result,
+// uncertain-language statements downgraded, repeated project mentions corroborate. Records carry
+// this version, so a re-extraction can tell old (1.0.0) from new results.
+export const EXTRACTOR = Object.freeze({ id: 'email-heuristics', version: '1.1.0', kind: 'deterministic', network: false });
 export const CLASSIFICATION = 'external:gmail';
 export const ITEM_TYPES = Object.freeze(['decision', 'commitment', 'task', 'deadline', 'event', 'date', 'project', 'document', 'topic']);
 const LIMITS = Object.freeze({ maxSentences: 300, maxItems: 120, maxQuote: 200, maxUrls: 10, maxBody: 60_000 });

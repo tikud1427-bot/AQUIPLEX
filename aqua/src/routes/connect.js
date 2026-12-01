@@ -8,6 +8,7 @@
  * the query, body, params or headers.
  *
  *   GET    /gmail/start                 → 302 to Google consent (state + PKCE S256 in the session)
+ *   GET    /gmail/status                → content-free Gmail availability, limit and messages held (2026-12-01)
  *   GET    /gmail/callback              → state checked FIRST, then the code exchanged; 303 to /aqua/email?gmailConnect=…
  *   GET    /connections                 → the caller's connections (credential-free views, + `syncing`)
  *   GET    /connections/:id             → one of them, with last sync
@@ -43,6 +44,9 @@ const PUBLIC_REASONS = new Set([
   'STATE_INVALID', 'STATE_EXPIRED', 'STATE_WRONG_USER', 'STATE_WRONG_CONNECTOR', 'NO_SESSION',
   'CONFIG_CHANGED', 'CODE_MISSING', 'PROVIDER_ERROR', 'AUTH_FAILED', 'CONNECT_FAILED',
   'CREDENTIAL_KEY_UNAVAILABLE', 'BUSY', 'LEASE_LOST', 'SESSION_SAVE_FAILED',
+  // 2026-12-01 (Gmail release): connect refused before the exchange (gmail/gmailRelease.js)
+  'STORAGE_SETUP_FAILED', 'STORE_PARTITIONS_UNSUPPORTED', 'GMAIL_STORAGE_STARTING', 'STORAGE_MIGRATION_INCOMPLETE',
+  'SINGLE_INSTANCE_REQUIRED', 'INSTANCE_NOT_CONFIRMED', 'INSTANCE_NOT_WRITER', 'MULTIPLE_INSTANCES_DETECTED', 'ANOTHER_INSTANCE_ACTIVE',
 ]);
 
 const STATUS_FOR_CONNECT_ERROR = {
@@ -97,6 +101,13 @@ export function createConnectRouter({ getDeps, now = Date.now, log = console, re
     catch { fail(res, ErrorCodes.UNAUTHORIZED, 'Login required'); return null; }
   };
 
+  /**
+   * 2026-12-01 (Gmail release): may this owner start a Gmail connect / sync? Encrypted storage
+   * ready, single instance confirmed, the owner's stored Gmail data migrated
+   * (connect/gmail/gmailRelease.js). null, or { code, message }. Removal is never gated.
+   */
+  const gmailProblem = (req, principal) => (typeof req.aquaConnect.gmailProblem === 'function' ? req.aquaConnect.gmailProblem(`user:${principal.userId}`) : null);
+
   const backToApp = (res, outcome, reason = null) => {
     const r = reason && PUBLIC_REASONS.has(reason) ? reason : (reason ? 'CONNECT_FAILED' : null);
     res.redirect(303, `${returnPath}?gmailConnect=${outcome}${r ? `&reason=${r}` : ''}`);
@@ -109,6 +120,8 @@ export function createConnectRouter({ getDeps, now = Date.now, log = console, re
     const { gmail, vault } = req.aquaConnect;
     // Refuse BEFORE Google issues anything we could not store.
     if (!vault || vault.unavailable) return fail(res, ErrorCodes.UNAVAILABLE, 'Connecting is unavailable right now', { reason: 'CREDENTIAL_KEY_UNAVAILABLE' });
+    const problem = gmailProblem(req, principal);
+    if (problem) return fail(res, ErrorCodes.UNAVAILABLE, problem.message, { reason: problem.code });
     let flow;
     try {
       flow = beginFlow(req.session, { connectorId: GMAIL, userId: principal.userId, redirectUri: gmail.redirectUri, now: now() });
@@ -151,6 +164,9 @@ export function createConnectRouter({ getDeps, now = Date.now, log = console, re
 
     const code = req.query.code;
     if (typeof code !== 'string' || !CODE_RE.test(code)) return outcome('failed', 'CODE_MISSING');
+    // Release preflight again: nothing is exchanged (no grant issued) while Gmail cannot run safely.
+    const problem = gmailProblem(req, principal);
+    if (problem) return outcome('failed', problem.code);
 
     // 4. Exchange (connectService: bounded, sealed, owner-fenced). redirectUri and the
     //    verifier come from server-side config and the session — never from the request.
@@ -239,6 +255,8 @@ export function createConnectRouter({ getDeps, now = Date.now, log = console, re
       if (conn.status !== 'active') return fail(res, ErrorCodes.CONFLICT, `connection is ${conn.status}`, { reason: 'NOT_ACTIVE' });
       if (conn.syncPaused) return fail(res, ErrorCodes.CONFLICT, 'synchronisation is paused for this connection', { reason: 'PAUSED' });
       if (typeof startSync !== 'function') return fail(res, ErrorCodes.UNAVAILABLE, 'synchronisation is unavailable', { reason: 'SYNC_QUEUE_UNAVAILABLE' });
+      const problem = gmailProblem(req, principal);
+      if (problem) return fail(res, ErrorCodes.UNAVAILABLE, problem.message, { reason: problem.code });
       // Finalization: runs in THIS (API) process after the response — the UKO store's
       // only writer (connect/productionDeps.js createInProcessSyncRunner).
       const r = startSync({ principal, connectionId, mode, confirmMassDeletion: body.confirmMassDeletion === true });
@@ -246,6 +264,18 @@ export function createConnectRouter({ getDeps, now = Date.now, log = console, re
       res.status(202);
       return ok(res, { started: r.started, running: r.running });
     } catch (err) { return connectError(res, err); }
+  });
+
+  /**
+   * 2026-12-01 (Gmail release): content-free status for the Email page — whether Gmail can run
+   * here now (and why not), the per-account limit, and how many messages this caller holds.
+   */
+  router.get('/gmail/status', async (req, res) => {
+    const principal = principalOr401(req, res);
+    if (!principal) return;
+    if (Object.keys(req.query).length) return fail(res, ErrorCodes.BAD_REQUEST, 'no query parameters are accepted');
+    const status = typeof req.aquaConnect.gmailStatus === 'function' ? req.aquaConnect.gmailStatus(`user:${principal.userId}`) : null;
+    return status ? ok(res, status) : fail(res, ErrorCodes.NOT_FOUND, 'status unavailable');
   });
 
   // ── Gmail Phase 5: model-free Gmail intelligence (the caller's own email only) ─

@@ -225,7 +225,10 @@ describe('malicious connector output', () => {
     const A = await connectedUser(s);
     const r = await s.service.sync({ userId: A.userId, connectionId: A.conn.connectionId, mode: 'full' });
     assert.equal(r.lastSync.counts.listed, 6, 'garbage refs must be dropped at discovery');
-    assert.deepEqual(r.lastSync.failed.map(f => f.externalId).sort(), ['empty', 'renamer', 'thrower']);
+    // Phase 4D: diagnostics carry keyed refs, never raw ids.
+    const refs = s.vault.idRefs({ ownerId: A.owner, connectionId: A.conn.connectionId });
+    assert.deepEqual(r.lastSync.failed.map(f => f.ref).sort(), ['empty', 'renamer', 'thrower'].map(refs.ref).sort());
+    assert.ok(r.lastSync.failed.every(f => f.externalId === undefined));
     const held = external.listExternalResources(A.owner, `fake:${A.conn.connectionId}`);
     assert.deepEqual(held.map(h => h.externalId).sort(), ['badurl', 'evilname', 'good']);
     const evil = held.find(h => h.externalId === 'evilname');

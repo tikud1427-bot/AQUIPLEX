@@ -156,7 +156,67 @@ export function createCredentialVault({ key = null, previousKeys = null, env = p
   /** Re-encrypt under the current key (same binding). Throws like open() when it cannot be opened. */
   function reseal(envelope, binding) { return seal(open(envelope, binding), binding); }
 
-  return Object.freeze({ seal, open, keyId, previousKeyIds, needsReseal, reseal });
+  /**
+   * Phase 4D (2026-11-24) — keyed references for source identifiers kept in connection
+   * records (full-sync seenHeld, failed-item diagnostics), so no raw source id (e.g. a Gmail
+   * message id) is stored there. HMAC-SHA256 under a SUBKEY derived with HKDF for this one
+   * purpose (key separation: never the encryption key itself). The message binds owner and
+   * connection, so the same id under another owner or connection gives an unrelated ref.
+   * Format `r1:<keyId>:<22 b64url>`: the key id makes refs from a rotated key recognisable
+   * (they can never match, and callers must not compare across keys). Returns a closure only.
+   */
+  function idRefs({ ownerId, connectionId } = {}) {
+    if (typeof ownerId !== 'string' || !ownerId || typeof connectionId !== 'string' || !connectionId) throw new CredentialVaultError('BINDING_INVALID', 'an owner and a connection are required');
+    const sub = Buffer.from(crypto.hkdfSync('sha256', k, Buffer.alloc(0), Buffer.from('aqua.connect.idref.v1'), 32));
+    const prefix = `r1:${keyId}:`;
+    const ref = externalId => `${prefix}${crypto.createHmac('sha256', sub).update(`${ownerId}\u0000${connectionId}\u0000${String(externalId)}`).digest('base64url').slice(0, 22)}`;
+    return Object.freeze({ ref, prefix, keyId, isRef: v => typeof v === 'string' && v.startsWith('r1:'), isCurrent: v => typeof v === 'string' && v.startsWith(prefix) });
+  }
+
+  /**
+   * Gmail Phase 4F (2026-11-29, PROTOTYPE) — authenticated encryption for restricted CONTENT
+   * kept outside the resident store (files/rawSidecar.js). AES-256-GCM under a subkey derived
+   * with HKDF for this one purpose and bound to (owner, connection): never the credential key
+   * itself, never shared across owners or connections. The AAD binds owner, connection and the
+   * object id, so a ciphertext copied to another owner, connection or object does not open.
+   * Previous keys open what they sealed (rotation); an unknown keyId refuses (never guessed).
+   */
+  // Phase 4G: `purpose` separates record kinds — 'content' (raw message text) and 'rollback'
+  // (previous extraction generations) get DIFFERENT subkeys and AADs, so a record of one kind can
+  // never be opened as the other. 'content' keeps its original context string, unchanged.
+  function contentCipher({ ownerId, connectionId, purpose = 'content' } = {}) {
+    if (typeof ownerId !== 'string' || !ownerId || typeof connectionId !== 'string' || !connectionId) throw new CredentialVaultError('BINDING_INVALID', 'an owner and a connection are required');
+    if (purpose !== 'content' && purpose !== 'rollback') throw new CredentialVaultError('BINDING_INVALID', 'unknown content purpose');
+    const ctx = `aqua.connect.${purpose}.v1\u0000${ownerId}\u0000${connectionId}`;
+    const subs = new Map();
+    const subFor = id => {
+      if (!subs.has(id)) { const kk = keyring.get(id); if (!kk) return null; subs.set(id, Buffer.from(crypto.hkdfSync('sha256', kk, Buffer.alloc(0), Buffer.from(ctx), 32))); }
+      return subs.get(id);
+    };
+    const aad = objectId => Buffer.from(`${ctx}\u0000${String(objectId)}`);
+    return Object.freeze({
+      keyId,
+      seal(objectId, plaintext) {
+        const iv = crypto.randomBytes(IV_BYTES);
+        const c = crypto.createCipheriv(ALG, subFor(keyId), iv, { authTagLength: TAG_BYTES });
+        c.setAAD(aad(objectId));
+        const ct = Buffer.concat([c.update(String(plaintext), 'utf8'), c.final()]);
+        return { k: keyId, iv: iv.toString('base64'), tag: c.getAuthTag().toString('base64'), ct: ct.toString('base64') };
+      },
+      open(objectId, env) {
+        const s = typeof env?.k === 'string' ? subFor(env.k) : null;
+        if (!s) throw new CredentialVaultError('KEY_MISMATCH', 'content sealed under a key this vault does not hold');
+        try {
+          const d = crypto.createDecipheriv(ALG, s, Buffer.from(env.iv, 'base64'), { authTagLength: TAG_BYTES });
+          d.setAAD(aad(objectId));
+          d.setAuthTag(Buffer.from(env.tag, 'base64'));
+          return Buffer.concat([d.update(Buffer.from(env.ct, 'base64')), d.final()]).toString('utf8');
+        } catch { throw new CredentialVaultError('DECRYPT_FAILED', 'content does not open for this owner, connection and object'); }
+      },
+    });
+  }
+
+  return Object.freeze({ seal, open, keyId, previousKeyIds, needsReseal, reseal, idRefs, contentCipher });
 }
 
 /**
@@ -169,7 +229,7 @@ export function createCredentialVault({ key = null, previousKeys = null, env = p
  */
 export function createUnavailableVault(code = 'KEY_MISSING') {
   const fail = () => { throw new CredentialVaultError(code, 'the connector credential key is not available'); };
-  return Object.freeze({ seal: fail, open: fail, reseal: fail, needsReseal: () => false, keyId: null, previousKeyIds: Object.freeze([]), unavailable: true, code });
+  return Object.freeze({ seal: fail, open: fail, reseal: fail, idRefs: fail, contentCipher: fail, needsReseal: () => false, keyId: null, previousKeyIds: Object.freeze([]), unavailable: true, code });
 }
 
 /** The vault for a deployment: real when the key parses, otherwise an unavailable vault (never a fallback key). */

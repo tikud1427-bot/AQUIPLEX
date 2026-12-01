@@ -110,13 +110,15 @@ const PAUSABLE = new Set(['active', 'needs_reauth', 'revoked']);
  * @param {object} deps.vault      createCredentialVault() instance
  * @param {object} [deps.external] Phase 1a.2 API (files/externalSources.js)
  * @param {object} [deps.syncLimits] engine limits (tests); default syncEngine.SYNC_LIMITS
+ * @param {Function} [deps.admitImport] 2026-12-01 (Gmail release): capacity admission,
+ *        ({ ownerId, sourceId, phase, estimate?, newCount? }) → null | { code, error } (gmail/gmailRelease.js admitImport)
  * @param {object} [deps.retry]    sync retry options (tests pass sleep: () => {})
  * @param {Function} [deps.now]
  * @param {boolean} [deps.singleInstance]  Safety Fix 4: allow a store that is NOT shared across
  *        processes (the memory adapter) while a database (and so multi-instance operation) is
  *        configured — tests and single-process tools only; refused otherwise.
  */
-export function createConnectService({ registry, store, vault, external = externalDefault, retry = {}, now = Date.now, log = console, trustRawUserId = false, lease = {}, singleInstance = false, providerTimeoutMs = PROVIDER_CALL_TIMEOUT_MS, syncLimits = undefined } = {}) {
+export function createConnectService({ registry, store, vault, external = externalDefault, retry = {}, now = Date.now, log = console, trustRawUserId = false, lease = {}, singleInstance = false, providerTimeoutMs = PROVIDER_CALL_TIMEOUT_MS, syncLimits = undefined, admitImport = null } = {}) {
   if (!registry || !store || !vault) throw new ConnectError('MISCONFIGURED', 'connect service needs a registry, a store and a credential vault');
   registerConnectionStoreForPurge(store);   // an account purge clears every connection store in use
 
@@ -547,7 +549,10 @@ export function createConnectService({ registry, store, vault, external = extern
           const saved = await cw(ownerId, f => store.update(ownerId, connectionId, { fullSync }, { fence: f }));
           if (!saved) throw new SyncStopped();
         };
-        outcome = await runSync({ ownerId, conn, connector, ctx: ctxFor(conn, creds), secrets, mode, external, retry, guard, confirmMassDeletion: confirmMassDeletion === true, now, limits: syncLimits, persistProgress, shouldStop: () => stopRequested(ownerId, connectionId) });
+        outcome = await runSync({ ownerId, conn, connector, ctx: ctxFor(conn, creds), secrets, mode, external, retry, guard, confirmMassDeletion: confirmMassDeletion === true, now, limits: syncLimits, persistProgress, shouldStop: () => stopRequested(ownerId, connectionId),
+          // Phase 4D: connection records hold keyed refs, never raw source ids (vault-derived subkey; owner + connection bound).
+          idRef: typeof vault.idRefs === 'function' ? vault.idRefs({ ownerId, connectionId }) : null,
+          admit: typeof admitImport === 'function' ? q => admitImport({ ...q, ownerId, sourceId: conn.sourceId }) : null });
       } catch (err) {
         outcome = {
           authFailed: false, aborted: false,

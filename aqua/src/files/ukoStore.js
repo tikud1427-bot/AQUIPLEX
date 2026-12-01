@@ -30,6 +30,13 @@ import { bindKeyedStore } from '../core/storage/keyedBinding.js';
 import { isExternalFileId } from './externalIdentity.js';
 import { dataClassOfSource, isKnownDataClass, isUnrestricted, UNCLASSIFIED } from '../core/dataClass.js';
 import { noteDataClasses } from '../core/egressGuard.js';
+import { creditIntentionalShrink } from '../core/mongoMirror.js';
+import fs from 'node:fs';
+import { StringDecoder } from 'node:string_decoder';
+import { getAdapter } from '../core/storage/index.js';
+import { createObjectScanner, feedFileSync } from '../core/jsonStoreScanner.js';
+import * as rawSidecar from './rawSidecar.js';
+import { filterOwners, refusesStore } from './erasureLedger.js';
 
 const STORE_FILE = dataPath('.aqua-uko.json');
 const SCHEMA     = 1;
@@ -51,34 +58,110 @@ const byHash  = new Map();
 
 // ── Persistence ──────────────────────────────────────────────────────────────
 
+/**
+ * Phase 4E (2026-11-28) — load the store OBJECT BY OBJECT (core/jsonStoreScanner.js): the file
+ * is read in 1 MB chunks and each object parsed on its own, so the whole file is never one
+ * string (2 bytes/char in V8) beside its parsed copy. Only the plain JSON adapter, only the
+ * current schema, only a complete document: anything else (another adapter, a legacy or newer
+ * schema, a truncated or corrupt file) returns undefined and the generic loader below runs,
+ * with its corruption handling (.bak recovery, the file blocked from the mirror) unchanged.
+ */
+function loadStreaming() {
+  if (getAdapter().id !== 'json-file' || !fs.existsSync(STORE_FILE)) return undefined;
+  let header = null, cache = null;
+  const owners = new Map();
+  const sc = createObjectScanner({
+    want: k => (k.length === 1 && k[0] === '__aqua') || (k.length === 4 && k[0] === 'data' && k[1] === 'owners') || (k.length === 2 && k[0] === 'data' && k[1] === 'cache'),
+    onObject: (k, text) => {
+      if (k[0] === '__aqua') { header = JSON.parse(text); return; }
+      if (k[1] === 'cache') { cache = JSON.parse(text); return; }
+      let m = owners.get(k[2]);
+      if (!m) owners.set(k[2], (m = new Map()));
+      m.set(k[3], JSON.parse(text));
+    },
+  });
+  feedFileSync(fs, StringDecoder, STORE_FILE, sc.write);
+  sc.end();
+  if (!header || header.schema !== SCHEMA) return undefined;
+  return { owners, cache: cache ?? {} };
+}
+
 function loadFromDisk() {
-  const parsed = loadJsonFile(STORE_FILE, { label: 'uko' });
-  if (parsed == null) return;
-  const { data } = unwrapStore(parsed, { expected: SCHEMA, file: STORE_FILE, label: 'uko' });
-  if (!data || typeof data !== 'object') return;
-  for (const [owner, ukos] of Object.entries(data.owners ?? {})) {
-    byOwner.set(owner, new Map(Object.entries(ukos)));
+  let streamed;
+  try { streamed = loadStreaming(); } catch { streamed = undefined; }
+  if (streamed) {
+    for (const [owner, m] of streamed.owners) byOwner.set(owner, m);
+    for (const [hash, entry] of Object.entries(streamed.cache)) byHash.set(hash, entry);
+  } else {
+    const parsed = loadJsonFile(STORE_FILE, { label: 'uko' });
+    if (parsed == null) return;
+    const { data } = unwrapStore(parsed, { expected: SCHEMA, file: STORE_FILE, label: 'uko' });
+    if (!data || typeof data !== 'object') return;
+    for (const [owner, ukos] of Object.entries(data.owners ?? {})) {
+      byOwner.set(owner, new Map(Object.entries(ukos)));
+    }
+    for (const [hash, entry] of Object.entries(data.cache ?? {})) byHash.set(hash, entry);
   }
-  for (const [hash, entry] of Object.entries(data.cache ?? {})) byHash.set(hash, entry);
+  // Gmail F1 (2026-11-28): content an erasure covers never comes back from an older copy
+  // (a stale Mongo generation restored by boot hydration, a .bak). Filtered here, before
+  // anything reads the store; the cleaned store is written back at once, and the bytes are
+  // credited so the mirror's shrink guard accepts exactly this removal.
+  const owners = Object.fromEntries(byOwner);
+  const f = filterOwners(owners);
+  if (f.removed) {
+    for (const k of [...byOwner.keys()]) if (!(k in owners)) byOwner.delete(k);
+    loadFiltered += f.removed;
+    creditIntentionalShrink(STORE_FILE, f.bytes);
+    console.warn(`[FILES] UKO store: ${f.removed} object(s) covered by a recorded erasure were in the loaded copy — removed, writing the store back`);
+    scheduleSave();
+  }
+  rawSidecar.noteLoaded(byOwner);   // Phase 4F prototype: which objects reference which raw segment
   if (byOwner.size || byHash.size) {
     console.log(`[FILES] UKO store loaded: ${[...byOwner.values()].reduce((n, m) => n + m.size, 0)} object(s), ${byHash.size} cache entr(ies) from ${STORE_FILE}`);
   }
 }
+let loadFiltered = 0;
+/** Objects removed at load because an erasure covered them (files/ukoErasure.js re-scrubs then). */
+export const loadFilteredCount = () => loadFiltered;
+const sizeInStore = (id, uko) => Buffer.byteLength(JSON.stringify(uko), 'utf8') + Buffer.byteLength(JSON.stringify(id), 'utf8') + 2;
 
 let lastWriteError = null;   // flushUKOStore: the last JSON write failure (cleared by a successful write)
+// Phase 4E (2026-11-28): written PIECE BY PIECE (atomicWriteChunksSync) and mirrored from the
+// written file (mirrorWriteFile). The text is exactly JSON.stringify(wrapStore(SCHEMA, { owners,
+// cache })) — same keys, same order — but never one string: measured at 2,500 messages (a 48 MB
+// file) the whole-store string alone exceeded the API process's heap on an ordinary save.
+// The producer runs synchronously inside the write, so the file is one point-in-time snapshot.
 const _writer = createDebouncedWriter(STORE_FILE, {
+  chunked: true,
   onError: err => { lastWriteError = err; console.warn(`[STORE] atomic write failed for .aqua-uko.json: ${err?.message ?? err}`); },
   onFlushed: () => { lastWriteError = null; },
 });
+function produceStore(emit) {
+  rawSidecar.flushSync();            // Phase 4F prototype: segments are durable BEFORE the snapshot that references them
+  const { __aqua } = wrapStore(SCHEMA, null);
+  emit(`{"__aqua":${JSON.stringify(__aqua)},"data":{"owners":{`);
+  let firstOwner = true;
+  for (const [owner, m] of byOwner.entries()) {
+    emit(`${firstOwner ? '' : ','}${JSON.stringify(owner)}:{`);
+    firstOwner = false;
+    let first = true;
+    for (const [id, uko] of m.entries()) {
+      const v = JSON.stringify(uko);
+      if (v === undefined) continue;                       // as JSON.stringify skips undefined members
+      emit(`${first ? '' : ','}${JSON.stringify(id)}:${v}`);
+      first = false;
+    }
+    emit('}');
+  }
+  emit(`},"cache":${JSON.stringify(Object.fromEntries(byHash))}}}`);
+}
 function scheduleSave(ownerKeyToSave = null) {
   if (ownerKeyToSave) binding.markDirty(ownerKeyToSave);
   if (!binding.writesWholeJson()) return;
-  _writer.schedule(() => {
-    const owners = {};
-    for (const [owner, m] of byOwner.entries()) owners[owner] = Object.fromEntries(m);
-    return JSON.stringify(wrapStore(SCHEMA, { owners, cache: Object.fromEntries(byHash) }));
-  });
+  _writer.schedule(() => produceStore);
 }
+/** TESTS ONLY — the store text exactly as a save writes it (equivalence checks). */
+export function _serializeStoreForTests() { const parts = []; produceStore(x => parts.push(x)); return parts.join(''); }
 
 // ── Per-owner persistence (scalability Phase 2c) ─────────────────────────────
 // OWNERS SECTION — writer: the server only (upload / file pipeline). One row per
@@ -118,6 +201,22 @@ const ownerKey = (ownerId) => ownerId ?? 'anon';
 // ── Store ─────────────────────────────────────────────────────────────────────
 
 export function saveUKO(uko) {
+  // Phase 4L (2026-11-30): never store what a recorded erasure covers. An account purge takes no
+  // owner lock, so an import that started before it (a Gmail sync awaiting its parse, an upload)
+  // reaches this save AFTER the purge removed the owner's objects — and the save would re-create
+  // the owner's map; the sync's own flush would then carry it to the file and the mirror. The
+  // purge records its ledger entry (synchronously, in memory first) BEFORE it removes anything,
+  // and this check and the insert below are synchronous: an object saved before the entry is
+  // removed by the purge; one saved after it is refused here. A deleted account or source refuses
+  // every later save of its scope; a deleted RESOURCE only what was stored before it (a later
+  // re-delivery still saves) — erasureLedger.refusesStore.
+  // Checked before the raw sidecar too: no segment is written for erased content.
+  if (refusesStore(ownerKey(uko?.owner), uko)) {
+    throw Object.assign(new Error('not stored: an erasure (account or source deletion) covers this object'), { code: 'SOURCE_ERASED' });
+  }
+  // Phase 4F prototype (off by default): a restricted Gmail object's text moves to its encrypted
+  // segment; the resident object keeps a reference (files/rawSidecar.js).
+  if (rawSidecar.rawSidecarEnabled() && typeof uko?.rawContent === 'string' && dataClassOfUko(uko) === 'external:gmail') rawSidecar.putRaw(uko);
   const key = ownerKey(uko.owner);
   const m = byOwner.get(key) ?? new Map();
   if (!byOwner.has(key)) byOwner.set(key, m);
@@ -236,8 +335,15 @@ export function dropCachedKnowledgeIfUnused(ownerId, hash) {
 
 export function removeUKO(ownerId, ukoId) {
   const m = byOwner.get(ownerKey(ownerId));
+  const uko = m?.get(ukoId);
   const had = m?.delete(ukoId) ?? false;
-  if (had) scheduleSave(ownerKey(ownerId));
+  if (had) {
+    // Gmail F1: removing RESTRICTED content is an erasure — credit its bytes to the
+    // mirror's shrink guard (whole-file mode only; partitions delete rows).
+    if (binding.writesWholeJson() && !isUnrestricted(dataClassOfUko(uko))) creditIntentionalShrink(STORE_FILE, sizeInStore(ukoId, uko));
+    if (uko?.rawRef || uko?.previousRef) rawSidecar.dropRaw(uko);   // Phase 4F/4G prototypes: raw text and rollback records go with the object
+    scheduleSave(ownerKey(ownerId));
+  }
   return had;
 }
 
@@ -250,15 +356,20 @@ export function removeUKO(ownerId, ukoId) {
 export function purgeOwner(ownerId) {
   const key = ownerKey(ownerId);
   binding.markDeleted(key);
+  rawSidecar.dropOwner(key);
   for (const k of [...byHash.keys()]) if (k.startsWith(`${key}\u0000`)) byHash.delete(k);   // partitions on: per-owner cache
   const m = byOwner.get(key);
   if (!m) return 0;
   const removed = m.size;
-  for (const uko of m.values()) {
+  let bytes = 0;
+  for (const [id, uko] of m.entries()) {
     const hash = uko?.sourceFile?.hash;
     if (hash) byHash.delete(hash);
+    bytes += sizeInStore(id, uko);
   }
   byOwner.delete(key);
+  // Gmail F1: an account deletion is an erasure of everything the owner stored here.
+  if (binding.writesWholeJson()) creditIntentionalShrink(STORE_FILE, bytes);
   scheduleSave();
   return removed;
 }
@@ -307,11 +418,25 @@ export async function flushUKOStore({ timeoutMs = 10_000 } = {}) {
     // An async debounced write may be in flight with an OLDER snapshot: let it end
     // first, then write the newest snapshot last, synchronously.
     const deadline = Date.now() + timeoutMs;
-    while (_writer.isPending() && Date.now() < deadline) { _writer.flush(); await new Promise(r => setTimeout(r, 20)); }
-    if (_writer.isPending()) throw Object.assign(new Error('UKO store write still pending'), { code: 'FLUSH_INCOMPLETE' });
+    // Phase 4E: the store is written ONCE per flush. Before, a pending debounced write was
+    // flushed here and then the whole store written again unconditionally — two full writes
+    // and two mirror uploads (and, with string payloads, two whole-store strings alive at once).
+    // The second write is still made when an async write was in flight (it may hold an older
+    // snapshot), when nothing was pending (an explicit "write now"), or after a failed write.
     lastWriteError = null;
-    scheduleSave();
-    _writer.flush();
+    let wrote = false, sawAsync = false;
+    while (_writer.isPending() && Date.now() < deadline) {
+      if (_writer.isWriting()) sawAsync = true;
+      _writer.flush();
+      wrote = true;
+      await new Promise(r => setTimeout(r, 20));
+    }
+    if (_writer.isPending()) throw Object.assign(new Error('UKO store write still pending'), { code: 'FLUSH_INCOMPLETE' });
+    if (!wrote || sawAsync || lastWriteError) {
+      lastWriteError = null;
+      scheduleSave();
+      _writer.flush();
+    }
     if (lastWriteError) throw Object.assign(new Error(`UKO store write failed: ${lastWriteError.message ?? lastWriteError}`), { code: 'FLUSH_INCOMPLETE' });
   }
   if (binding.mode !== 'off' && typeof binding.flush === 'function') await binding.flush();
@@ -323,6 +448,34 @@ export function getUKOStoreStats() {
     objects: [...byOwner.values()].reduce((n, m) => n + m.size, 0),
     cacheEntries: byHash.size,
   };
+}
+
+/**
+ * Gmail release (2026-12-01) — a CONTENT-FREE census of the objects of one data class: how many
+ * each owner holds per source, and how many still hold plaintext that the encrypted storage moves
+ * out (resident `rawContent`, resident `emailUnderstandingPrevious`). Counts and source ids only;
+ * nothing is read from an object beyond its class, source and those two fields' presence, so the
+ * request scope is not tainted. Used by the Gmail capacity limits and the boot migration.
+ * @returns {{ total: number, owners: Map<string, { count: number, sources: Map<string, { count: number, residentRaw: number, residentPrevious: number }> }> }}
+ */
+export function censusByDataClass(cls) {
+  const owners = new Map();
+  let total = 0;
+  for (const [owner, m] of byOwner) {
+    for (const u of m.values()) {
+      if (dataClassOfUko(u) !== cls) continue;
+      const sourceId = u.provenance?.external?.sourceId;
+      if (typeof sourceId !== 'string') continue;
+      let o = owners.get(owner);
+      if (!o) owners.set(owner, (o = { count: 0, sources: new Map() }));
+      let s = o.sources.get(sourceId);
+      if (!s) o.sources.set(sourceId, (s = { count: 0, residentRaw: 0, residentPrevious: 0 }));
+      o.count++; s.count++; total++;
+      if (typeof u.rawContent === 'string') s.residentRaw++;
+      if (u.emailUnderstandingPrevious != null) s.residentPrevious++;
+    }
+  }
+  return { total, owners };
 }
 
 export function _resetUKOStoreForTests() { byOwner.clear(); byHash.clear(); binding._reset(); }

@@ -288,8 +288,11 @@ export function createGmailConnector({ transport, pageSize = 100, maxHistoryPage
       }
       const n = (prev?.n ?? 0) + page.messages.length;
       const resources = page.messages.map(m => ref(m.id));
-      if (page.nextPageToken) return { resources, cursor: encodeCursor({ p: page.nextPageToken, h, n, e: page.resultSizeEstimate ?? prev?.e }) };
-      return { resources, cursor: null, checkpoint: { historyId: h } };
+      // 2026-12-01: the first page's size estimate lets the engine refuse a mailbox over the
+      // release limit before anything is fetched (syncEngine `admit`). A count, never content.
+      const sizeEstimate = !prev && Number.isFinite(page.resultSizeEstimate) ? page.resultSizeEstimate : undefined;
+      if (page.nextPageToken) return { resources, cursor: encodeCursor({ p: page.nextPageToken, h, n, e: page.resultSizeEstimate ?? prev?.e }), ...(sizeEstimate !== undefined ? { sizeEstimate } : {}) };
+      return { resources, cursor: null, checkpoint: { historyId: h }, ...(sizeEstimate !== undefined ? { sizeEstimate } : {}) };
     },
 
     /** Gmail Phase 2: progress of an unfinished full listing (from the saved cursor), for status APIs. */

@@ -84,8 +84,11 @@ describe('atomicStore — the refactor changed nothing', () => {
     // +registerShutdownBlocker (2026-11-14, scalability Phase 3): deliberate —
     // lets the API (in-flight requests) and the worker (job in hand) finish
     // before this module's SIGTERM flush-and-exit runs.
+    // +atomicWriteChunksSync (2026-11-28, Gmail Phase 4E): deliberate — the same atomic
+    // temp-then-rename write fed piece by piece, so a large store (the UKO store) is never
+    // one string in memory; adapters without writeChunksSync get the joined string.
     assert.deepEqual(Object.keys(store).sort(), [
-      'atomicWriteFile', 'atomicWriteFileSync', 'backupOnce',
+      'atomicWriteChunksSync', 'atomicWriteFile', 'atomicWriteFileSync', 'backupOnce',
       'createDebouncedWriter', 'loadJsonFile', 'registerShutdownBlocker', 'unwrapStore', 'wrapStore',
     ]);
   });

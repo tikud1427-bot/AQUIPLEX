@@ -2016,6 +2016,18 @@ async function startServer() {
 
   server.listen(PORT, "0.0.0.0", () => console.log(`🚀 Aqua AI running on port ${PORT}`));
 
+  // Gmail release (2026-12-01): with Gmail Connect on, build its wiring at boot rather than
+  // on the first Gmail request, so encrypted storage is enabled and the boot recovery
+  // (resume / migrate plaintext / generations) starts now (aqua/src/connect/gmail/gmailRelease.js).
+  // Off (the default): nothing is imported. A failure is logged by code; Gmail routes then refuse.
+  import("./aqua/src/connect/gmail/gmailOAuthConfig.js")
+    .then(async ({ gmailConnectEnabled }) => {
+      if (!gmailConnectEnabled()) return;
+      const { productionConnectDeps } = await import("./aqua/src/connect/productionDeps.js");
+      await productionConnectDeps();
+    })
+    .catch((err) => console.warn(`[CONNECT] Gmail wiring at boot failed (${String(err?.code ?? "ERROR").slice(0, 40)}); Gmail routes stay unavailable until it builds`));
+
   // Phase 3 prep — with an explicit AQUA_ROLE (the split runtime), SIGTERM first
   // stops accepting connections and reports not-ready, so the platform routes new
   // requests elsewhere while the existing drains (stores, mirror, deferred jobs —

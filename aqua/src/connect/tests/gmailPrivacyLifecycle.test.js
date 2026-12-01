@@ -130,6 +130,33 @@ describe('P · Gmail privacy and lifecycle (disposable fixtures)', () => {
     assert.deepEqual(gmailUkoIds(a), [], 'nothing resurrected');
   });
 
+  test('P7 · an unfinished pass keeps only KEYED refs (no raw Gmail id) in the connection record; disconnect removes the record', async () => {
+    const mock = createMockGmailService({ now: Date.now });
+    const acct = `pv7-${crypto.randomBytes(4).toString('hex')}@example.test`;
+    for (let i = 0; i < 60; i++) mock.addMessage(acct, F.buildMessage({ id: gid('g', i), threadId: `tg${i}`, date: new Date(Date.UTC(2025, 5, 1) + i * 60_000).toUTCString(), headers: { From: 'Priya <priya@acme.example>', To: 'Raj <raj@acme.example>', Subject: `S ${i}`, 'Message-ID': `<pg${i}@x>` }, text: `Note ${i}.` }));
+    const registry = K.createConnectorRegistry({ allowTestOnly: true });
+    registry.register(createGmailConnector({ transport: mock.transport, pageSize: 10 }));
+    const store = K.createMemoryConnectionStore();
+    const { SYNC_LIMITS } = await import('../syncEngine.js');
+    const service = K.createConnectService({ registry, store, vault: K.createCredentialVault({ key: K.TEST_KEY }), log: { log() {}, warn() {} }, retry: { sleep: async () => {}, baseMs: 0 }, syncLimits: { ...SYNC_LIMITS, maxChanges: 20 } });
+    const user = `pv7-${crypto.randomBytes(4).toString('hex')}`;
+    const principal = principalForServerJob(user);
+    const conn = await service.connect({ principal, connectorId: 'gmail', input: { code: mock.authorizeCode(acct) } });
+    await service.sync({ principal, connectionId: conn.connectionId });   // one bounded run: the pass is unfinished
+    const midRec = await store.get(`user:${user}`, conn.connectionId);
+    // (fullSync.cursor is left out: the MOCK's page token embeds the last message id; Gmail's real page tokens are opaque.)
+    const mid = JSON.stringify({ ...midRec, fullSync: { ...midRec.fullSync, cursor: null } });
+    assert.ok(midRec.fullSync?.seenHeld?.length > 0, 'unfinished pass: seen resources are recorded for the removal judgement');
+    assert.ok(midRec.fullSync.seenHeld.every(r => /^r1:[0-9a-f]{16}:[A-Za-z0-9_-]{22}$/.test(r)), 'as keyed refs');
+    assert.equal((mid.match(/18ag/g) ?? []).length, 0, 'no raw Gmail id anywhere in the record');
+    for (let r = 0; r < 10; r++) { const o = await service.sync({ principal, connectionId: conn.connectionId }); if (!o.lastSync.more) break; }
+    const done = JSON.stringify(await store.get(`user:${user}`, conn.connectionId));
+    assert.equal((done.match(/msg:18ag/g) ?? []).length, 0, 'completed pass: no raw message id left in the record');
+    await service.disconnect({ principal, connectionId: conn.connectionId });
+    assert.equal(await store.get(`user:${user}`, conn.connectionId), null);
+    assert.deepEqual(await store.listByOwner(`user:${user}`), []);
+  });
+
   test('P6 · no network; no provider attempt with Gmail in scope', () => {
     assert.deepEqual(egress, []);
     assert.equal(JSON.stringify(EG.egressStats()).includes('external:gmail'), false);

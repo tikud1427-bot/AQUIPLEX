@@ -35,7 +35,7 @@
  */
 import fs   from 'fs';
 import path from 'path';
-import { mirrorWrite, drainMirror, blockMirrorFile } from './mongoMirror.js';
+import { mirrorWrite, mirrorWriteFile, drainMirror, blockMirrorFile } from './mongoMirror.js';
 // E3/PR-3 — every byte that leaves or enters a store now passes through an
 // adapter. The JSON adapter is the same filesystem code that was inline here,
 // moved; nothing about the public API or the semantics changed. See
@@ -243,6 +243,21 @@ export function atomicWriteFileSync(file, data) {
 }
 
 /**
+ * 2026-11-28 (Gmail Phase 4E) — the same atomic write, produced piece by piece:
+ * `produce(emit)` emits strings; the store is never one string in memory (adapter
+ * writeChunksSync). An adapter without it gets the joined string (same result, old cost).
+ * Returns the bytes written (when the adapter reports them).
+ */
+export function atomicWriteChunksSync(file, produce) {
+  const a = getAdapter();
+  if (typeof a.writeChunksSync === 'function') return a.writeChunksSync(file, produce);
+  const parts = [];
+  produce(s => { if (s) parts.push(s); });
+  a.writeSync(file, parts.join(''));
+  return null;
+}
+
+/**
  * Debounced, atomic, non-blocking writer for a single file.
  *
  * @param {string} file
@@ -261,7 +276,14 @@ export function atomicWriteFileSync(file, data) {
  *
  *   cancel() — drop a pending write without writing (for __resetForTests).
  */
-export function createDebouncedWriter(file, { debounceMs = 500, onError, onFlushed } = {}) {
+export function createDebouncedWriter(file, { debounceMs = 500, onError, onFlushed, chunked = false } = {}) {
+  // chunked (Phase 4E): serialize() returns a PRODUCER (emit => …) instead of a string; the write
+  // streams to the temp file and the mirror uploads the written file (mirrorWriteFile).
+  const writeOut = data => {
+    if (chunked) { atomicWriteChunksSync(file, data); mirrorWriteFile(file); return; }
+    atomicWriteFileSync(file, data);
+    mirrorWrite(file, data);
+  };
   let timer   = null;
   let writing = false;
   let dirty   = false;
@@ -285,8 +307,8 @@ export function createDebouncedWriter(file, { debounceMs = 500, onError, onFlush
           continue;
         }
         try {
-          await atomicWriteFile(file, data);
-          mirrorWrite(file, data);  // P0 (Render) — durable copy → MongoDB, fire-and-forget
+          if (chunked) writeOut(data);
+          else { await atomicWriteFile(file, data); mirrorWrite(file, data); }  // P0 (Render) — durable copy → MongoDB, fire-and-forget
           // 2026-11-16 (audit D-15): optional success signal, so a store can
           // report "written to disk" truthfully instead of assuming it.
           try { onFlushed?.(); } catch { /* a reporting hook never breaks a flush */ }
@@ -313,8 +335,7 @@ export function createDebouncedWriter(file, { debounceMs = 500, onError, onFlush
         dirty = false;
         try {
           const data = serializeFn();
-          atomicWriteFileSync(file, data);
-          mirrorWrite(file, data);  // P0 (Render) — the SIGTERM drain below awaits this
+          writeOut(data);           // P0 (Render) — the SIGTERM drain below awaits the mirror
           try { onFlushed?.(); } catch { /* reporting hook only */ }
         } catch (err) {
           warn(err);
@@ -326,6 +347,8 @@ export function createDebouncedWriter(file, { debounceMs = 500, onError, onFlush
       dirty = false;
     },
     isPending() { return !!timer || writing || dirty; },
+    /** An async flush is writing an earlier snapshot right now. */
+    isWriting() { return writing; },
   };
   _allWriters.add(api);
   hookShutdownOnce();

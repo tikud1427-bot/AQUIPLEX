@@ -73,6 +73,7 @@ import path from 'path';
 import fs   from 'fs';
 import os   from 'os';
 import crypto from 'crypto';
+import { StringDecoder } from 'string_decoder';
 import { computeBackoff } from './backoff.js';
 
 const COLLECTION       = 'aqua_kv';
@@ -202,6 +203,13 @@ const state = {
   writeConflicts: 0,        // CAS conflicts (another writer moved a doc under us)
   lastConflict:  null,
   standbyWarned: false,
+  // Erasure support (2026-11-28, Gmail F1): see "Intentional erasure" below.
+  writeSeq:      new Map(), // filename → sequence of the newest payload handed to mirrorWrite
+  pendingSeq:    new Map(), // filename → sequence of the payload in `pending`
+  ackSeq:        new Map(), // filename → highest sequence durably written to the live doc
+  shrinkCredit:  new Map(), // filename → bytes removed ON PURPOSE since the last landed write
+  copyScrubbers: new Map(), // filename → scrub transform for preserved copies (registerCopyScrubber)
+  scrubTimers:   new Map(), // filename → debounced scrub after a new preserved copy
 };
 
 function log(msg)  { console.log(`[MIRROR] ${msg}`); }
@@ -346,20 +354,20 @@ function liveDocs(docs) {
  * pruning (prunePreserved skips localRecovery docs): it can be the only copy of
  * what users wrote while the backup was unreachable.
  */
-async function preserveLocal(col, filename, json) {
+async function preserveLocal(col, filename, payload) {
   const id = `${CONFLICT_PREFIX}${filename}/${LOCAL_RECOVERY_TAG}${INSTANCE_ID}`;
-  const bytes = Buffer.byteLength(json, 'utf8');
+  const bytes = payloadBytes(payload);
   const base = { conflict: true, localRecovery: true, of: filename, writer: INSTANCE_ID, preservedAt: Date.now(), updatedAt: Date.now(), bytes,
     unverifiedSince: sync.unverifiedSince };
   if (bytes <= CHUNK_BYTES) {
-    await col.updateOne({ _id: id }, { $set: { ...base, chunked: false, parts: 0, json } }, { upsert: true });
+    await col.updateOne({ _id: id }, { $set: { ...base, chunked: false, parts: 0, json: payloadText(payload) } }, { upsert: true });
   } else {
     const gen = nextGen();
-    const slices = chunkSlices(json);
-    const n = slices.length;
-    for (let i = 0; i < n; i++) {
-      await col.updateOne({ _id: `${id}::part${gen}:${i}` },
-        { $set: { part: true, of: id, i, gen, json: slices[i] } }, { upsert: true });
+    let n = 0;
+    for await (const part of payloadParts(payload)) {
+      await col.updateOne({ _id: `${id}::part${gen}:${n}` },
+        { $set: { part: true, of: id, i: n, gen, json: part } }, { upsert: true });
+      n++;
     }
     await col.updateOne({ _id: id }, { $set: { ...base, chunked: true, parts: n, gen, json: null } }, { upsert: true });
   }
@@ -736,7 +744,7 @@ export async function hydrateFromMongo(dataDir) {
     // keep one orphan per store per attempt on a warm disk.
     try {
       for (const f of fs.readdirSync(dataDir)) {
-        if (/^\..+\.hydrate\.\d+$/.test(f)) { try { fs.unlinkSync(path.join(dataDir, f)); } catch { /* not a file / in use */ } }
+        if (/^\..+\.hydrate\.\d+$/.test(f) || SNAPSHOT_RE.test(f)) { try { fs.unlinkSync(path.join(dataDir, f)); } catch { /* not a file / in use */ } }
       }
     } catch { /* best effort */ }
 
@@ -912,6 +920,7 @@ async function preserveForeignGeneration(col, filename) {
   await prunePreserved(col, filename);
   state.writeConflicts += 1;
   state.lastConflict ={ filename, foreignGen: cur.gen ?? null, foreignWriter: cur.writer ?? null, preservedAs: preservedId, at: Date.now() };
+  scheduleCopyScrub(filename);
   warn(`WRITE CONFLICT on ${filename} — another writer (${cur.writer ?? 'pre-lease instance'}) moved it to gen=${cur.gen}; its version is preserved as "${preservedId}" before this instance's lands. Reconcile from there if both held changes.`);
   if (cur.gen === undefined) state.knownGen.delete(filename); else state.knownGen.set(filename, cur.gen);
 }
@@ -997,40 +1006,464 @@ async function preserveCurrentGeneration(col, filename, tag) {
 /** Shrink guard (see SHRINK_*): throws ShrinkRefused, or preserves the remote first. */
 async function guardShrink(col, filename, bytes) {
   if (!shrinkGuardOn()) return;
-  const prev = state.knownBytes.get(filename) ?? 0;
+  // Intentional erasure (Gmail F1): bytes the store removed ON PURPOSE are not a loss.
+  // The guard judges the payload against the previous size MINUS exactly those bytes,
+  // so a deletion can no longer keep (or preserve) what it deleted, while any shrink
+  // beyond the credited amount is still refused / preserved as before.
+  const known = state.knownBytes.get(filename) ?? 0;
+  let prev = Math.max(0, known - (state.shrinkCredit.get(filename) ?? 0));
+  // Durable form of the same excuse: the in-memory credit is lost on a restart (e.g. the
+  // erasure ran while the mirror was unreachable). Before refusing or preserving, measure
+  // the REMOTE generation as the registered erasure transform would leave it: only bytes
+  // of content an erasure covers — and that the remote really holds — are excused.
+  if (prev >= SHRINK_FLOOR_BYTES && bytes < prev * SHRINK_PRESERVE_RATIO && state.copyScrubbers.has(filename)) {
+    try {
+      const body = await readBody(col, await col.findOne({ _id: filename }), filename);
+      const r = body == null ? null : state.copyScrubbers.get(filename).transform(body);
+      if (r?.changed) prev = Math.min(prev, Buffer.byteLength(r.text, 'utf8'));
+    } catch { /* unreadable remote: the guard decides on the known size, as before */ }
+  }
+  if (prev < SHRINK_FLOOR_BYTES && known >= SHRINK_FLOOR_BYTES && bytes < prev * SHRINK_REFUSE_RATIO) {
+    // An erasure explains nearly all of a large file, yet the payload is far below even
+    // the remainder: still the empty-store signature for what is left. Refuse.
+    throw new ShrinkRefused(filename, bytes, prev);
+  }
   if (prev < SHRINK_FLOOR_BYTES) return;
   if (bytes < prev * SHRINK_REFUSE_RATIO) throw new ShrinkRefused(filename, bytes, prev);
   if (bytes < prev * SHRINK_PRESERVE_RATIO) {
     const id = await preserveCurrentGeneration(col, filename, 'shrink');
     state.shrinkPreserved += 1;
     warn(`SHRINK on ${filename}: ${prev} B → ${bytes} B — the previous generation is preserved as "${id}" (protected) before this write lands`);
+    scheduleCopyScrub(filename);
   }
 }
 
-async function writeOne(col, filename, json) {
-  const bytes = Buffer.byteLength(json, 'utf8');
+// ── Intentional erasure (2026-11-28, Gmail F1) ───────────────────────────────
+// A deletion the application MEANS (a disconnected Gmail source, a deleted account)
+// must leave no copy of the deleted content in the mirror: not in the live doc, not in
+// a preserved generation, not in orphaned chunk parts. Reproduced before this change:
+// disconnecting a Gmail-dominated .aqua-uko.json made the shrink guard REFUSE the write
+// (the live doc kept the mailbox and a fresh-disk boot restored it) or keep the whole
+// old file as a PROTECTED copy that is never pruned. The pieces here are narrow:
+//   creditIntentionalShrink  the store reports exactly how many bytes it removed on
+//                            purpose; guardShrink excuses only that amount.
+//   awaitMirrored            has the newest payload of a file reached the live doc?
+//   scrubMirrorCopies        rewrites every preserved copy of a file through a caller's
+//                            transform (the erasure ledger) and deletes the chunk parts of
+//                            superseded generations that no manifest references any more.
+//   registerCopyScrubber     copies preserved LATER (a deploy-overlap conflict, a shrink)
+//                            are scrubbed too, shortly after they are created.
+// The guard itself is unchanged for every byte not credited.
+
+function landed(filename, bytes) {
+  const before = state.knownBytes.get(filename);
+  state.knownBytes.set(filename, bytes);
+  const credit = state.shrinkCredit.get(filename) ?? 0;
+  if (!credit) return;
+  // Consumed only by a shrink that actually landed: a payload written before the
+  // removal (no shrink) leaves the credit for the payload that reflects it.
+  const left = before == null ? 0 : Math.max(0, credit - Math.max(0, before - bytes));
+  if (left) state.shrinkCredit.set(filename, left); else state.shrinkCredit.delete(filename);
+}
+
+/** The store removed `bytes` of `filePath`'s content on purpose (an erasure). */
+export function creditIntentionalShrink(filePath, bytes) {
+  const filename = path.basename(String(filePath ?? ''));
+  const n = Math.floor(Number(bytes));
+  if (!filename || !(n > 0)) return;
+  state.shrinkCredit.set(filename, (state.shrinkCredit.get(filename) ?? 0) + n);
+}
+
+/** Is a mirror configured for this process (whether or not it is reachable)? */
+export function mirrorConfigured() {
+  return !!(state.collection || (process.env.MONGO_URI && process.env.AQUA_DISABLE_MONGO_MIRROR !== '1'));
+}
+
+/**
+ * Wait until the newest payload this process handed to mirrorWrite for `filePath` is
+ * the live doc's content. { ok, mirrored, reason, gen }:
+ *   not-configured → ok (no mirror exists to hold anything);
+ *   no-write       → ok:true, mirrored:false (this process wrote nothing for the file);
+ *   blocked:<why> / unverified / standby / timeout / reader → ok:false.
+ */
+export async function awaitMirrored(filePath, { timeoutMs = 15_000 } = {}) {
+  const filename = path.basename(String(filePath ?? ''));
+  if (!mirrorConfigured()) return { ok: true, mirrored: false, reason: 'not-configured' };
+  if (state.role !== 'writer') return { ok: false, mirrored: false, reason: 'reader' };
+  const target = state.writeSeq.get(filename) ?? 0;
+  if (!target) return { ok: true, mirrored: false, reason: 'no-write' };
+  const deadline = Date.now() + timeoutMs;
+  for (;;) {
+    if ((state.ackSeq.get(filename) ?? 0) >= target) return { ok: true, mirrored: true, gen: state.knownGen.get(filename) ?? null };
+    const b = sync.blocked.get(filename);
+    if (b) return { ok: false, mirrored: false, reason: `blocked:${b.reason}` };
+    if (Date.now() >= deadline) {
+      return { ok: false, mirrored: false, reason: sync.status !== 'verified' ? 'unverified' : (!state.leader ? 'standby' : 'timeout') };
+    }
+    await new Promise(r => setTimeout(r, 20));
+  }
+}
+
+/** Where a doc's chunk parts live: preserved copies of a live file keep the live name. */
+function partsOwnerOf(doc, filename) {
+  return doc.partsOf ?? (doc.localRecovery ? doc._id : filename);
+}
+
+/** A doc's whole body (string), or null when its chunk set is incomplete. */
+async function readBody(col, doc, filename) {
+  if (!doc) return null;
+  if (!doc.chunked) return typeof doc.json === 'string' ? doc.json : null;
+  const of = partsOwnerOf(doc, filename);
+  const metas = (await col.find({ part: true, of, gen: doc.gen }, META_ONLY).toArray())
+    .filter(p => p.part && p.of === of && p.gen === doc.gen).sort((a, b) => a.i - b.i);
+  if (metas.length !== doc.parts || metas.some((p, i) => p.i !== i)) return null;
+  let s = '';
+  for (const m of metas) {
+    const p = await col.findOne({ _id: m._id });
+    if (!p || typeof p.json !== 'string') return null;
+    s += p.json;
+  }
+  return s;
+}
+
+/** The parts of an incomplete chunk set that exist, concatenated in index order ('' when none). */
+async function readPartial(col, doc, filename) {
+  if (!doc?.chunked) return typeof doc?.json === 'string' ? doc.json : '';
+  const of = partsOwnerOf(doc, filename);
+  const parts = (await col.find({ part: true, of, gen: doc.gen }).toArray()).filter(p => p.of === of && p.gen === doc.gen).sort((a, b) => a.i - b.i);
+  return parts.map(p => (typeof p.json === 'string' ? p.json : '')).join('');
+}
+
+/** Replace a preserved copy's body (its metadata — protected, reason, … — is kept). */
+async function rewriteCopy(col, doc, text) {
+  const bytes = Buffer.byteLength(text, 'utf8');
+  const keep = { scrubbedAt: Date.now(), bytes, preservedGen: doc.preservedGen ?? doc.gen ?? null };
+  if (bytes <= CHUNK_BYTES) {
+    await col.updateOne({ _id: doc._id }, { $set: { ...keep, json: text, chunked: false, parts: 0, partsOf: null } });
+    return;
+  }
+  const gen = nextGen();
+  const slices = chunkSlices(text);
+  for (let i = 0; i < slices.length; i++) {
+    await col.updateOne({ _id: `${doc._id}::part${gen}:${i}` }, { $set: { part: true, of: doc._id, i, gen, json: slices[i] } }, { upsert: true });
+  }
+  await col.updateOne({ _id: doc._id }, { $set: { ...keep, json: null, chunked: true, parts: slices.length, gen, partsOf: doc._id } });
+}
+
+/**
+ * Delete chunk parts of `filename` (and of its preserved copies) that belong to a
+ * generation no manifest references. Parts newer than the referencing manifest are
+ * never touched: they can be a write in flight (parts land before their manifest).
+ */
+async function gcUnreferencedParts(col, filename) {
+  if (typeof col.deleteMany !== 'function') return 0;
+  const live = await col.findOne({ _id: filename }, META_ONLY);
+  const copies = (await col.find({ conflict: true, of: filename }, META_ONLY).toArray()).filter(d => !d.part);
+  const refs = new Set();
+  if (live?.chunked) refs.add(`${filename}\u0000${live.gen}`);
+  for (const c of copies) if (c.chunked) refs.add(`${partsOwnerOf(c, filename)}\u0000${c.gen}`);
+  let n = 0;
+  for (const of of [filename, ...copies.map(c => c._id)]) {
+    const copy = of === filename ? null : copies.find(c => c._id === of);
+    const newestAllowed = of === filename ? (live?.gen ?? -Infinity) : (copy?.gen ?? -Infinity);
+    for (const p of await col.find({ part: true, of }, META_ONLY).toArray()) {
+      if (refs.has(`${of}\u0000${p.gen}`)) continue;
+      // Phase 4I: a copy rewritten into ONE inline doc keeps its generation number, so its old parts
+      // (same generation) were never "older" — they kept erased content (measured: a chunked
+      // local-recovery copy after a disconnect). An inline copy references no parts at all; copy
+      // rewrites run in this same single-flight chain, so none is a write in flight.
+      if (copy && !copy.chunked) { await col.deleteMany({ _id: p._id }); n++; continue; }
+      if (!(p.gen < newestAllowed)) continue;
+      await col.deleteMany({ _id: p._id });
+      n++;
+    }
+  }
+  return n;
+}
+
+const scrubChains = new Map();   // filename → tail of the scrub chain (single flight per file)
+
+/**
+ * Rewrite every preserved copy of `filePath` through `scrubber.transform(text) →
+ * { changed, text }`; a copy that cannot be parsed counts as unscrubbable only when
+ * `scrubber.mentions(text)` says it may hold erased content. Then GC unreferenced
+ * parts, and (with scrubber.mentions) check the live doc. ok: nothing erased is left
+ * anywhere in the mirror. Never throws.
+ */
+export function scrubMirrorCopies(filePath, scrubber) {
+  const filename = path.basename(String(filePath ?? ''));
+  const prev = scrubChains.get(filename) ?? Promise.resolve();
+  const run = prev.then(() => scrubOnce(filename, scrubber), () => scrubOnce(filename, scrubber));
+  scrubChains.set(filename, run.catch(() => {}));
+  return run;
+}
+
+async function scrubOnce(filename, { transform, mentions = null } = {}) {
+  const report = { ok: false, scanned: 0, scrubbed: 0, unchanged: 0, unscrubbable: [], partsDeleted: 0, live: 'unchecked' };
+  if (!mirrorConfigured()) return { ...report, ok: true, skipped: 'not-configured' };
+  if (state.role !== 'writer' || !state.leader) return { ...report, skipped: 'not-the-writer' };
+  if (typeof transform !== 'function') return { ...report, skipped: 'no-transform' };
+  try {
+    const col = await connect();
+    if (!col) return { ...report, skipped: 'unreachable' };
+    const copies = (await col.find({ conflict: true, of: filename }, META_ONLY).toArray()).filter(d => !d.part);
+    for (const meta of copies) {
+      report.scanned++;
+      const doc = await col.findOne({ _id: meta._id });
+      const body = await readBody(col, doc, filename);
+      if (body == null) {
+        // Incomplete chunk set: it cannot be parsed (nor restored — hydration refuses it).
+        // Whatever parts ARE present are checked: if they may hold erased content the copy
+        // is reported unscrubbable (never silently passed); if not, it is left alone.
+        const partial = doc ? await readPartial(col, doc, filename) : '';
+        if (partial && (!mentions || mentions(partial))) report.unscrubbable.push({ id: meta._id, reason: 'incomplete' });
+        else report.unchanged++;
+        continue;
+      }
+      let r;
+      try { r = transform(body); }
+      catch {
+        if (mentions && !mentions(body)) { report.unchanged++; continue; }
+        report.unscrubbable.push({ id: meta._id, reason: 'unreadable' });
+        continue;
+      }
+      if (!r?.changed) { report.unchanged++; continue; }
+      await rewriteCopy(col, doc, r.text);
+      report.scrubbed++;
+    }
+    report.partsDeleted = await gcUnreferencedParts(col, filename);
+    if (mentions) {
+      const live = await col.findOne({ _id: filename });
+      if (!live) report.live = 'absent';
+      else {
+        const body = await readBody(col, live, filename);
+        report.live = body == null ? 'unreadable' : (mentions(body) ? 'contains' : 'clean');
+      }
+    }
+    report.ok = report.unscrubbable.length === 0 && (report.live === 'clean' || report.live === 'absent' || report.live === 'unchecked');
+    if (report.scrubbed || report.partsDeleted) log(`${filename}: erasure scrub — ${report.scrubbed} preserved cop(ies) rewritten, ${report.partsDeleted} superseded part(s) deleted, live ${report.live}`);
+  } catch (err) {
+    report.error = String(err?.message ?? err).slice(0, 200);
+  }
+  return report;
+}
+
+// ── Streaming copy rewrite (2026-11-29, Gmail Phase 4H) ──────────────────────
+// scrubOnce holds each copy's body (and its rewrite) whole: a preserved copy of a 5,000-message
+// plaintext store is ~100 MB of text — 2 bytes/char in V8 — beyond a 512 MB process. These read a
+// copy part by part through a caller's streaming rewriter / scanner, so memory is bounded by one
+// part plus what the caller keeps.
+
+/** Feed a doc's body to `write` one part at a time. false when its chunk set is incomplete. */
+async function feedDocBody(col, doc, filename, write) {
+  if (!doc.chunked) {
+    const d = await col.findOne({ _id: doc._id });
+    if (typeof d?.json !== 'string') return false;
+    await write(d.json);
+    return true;
+  }
+  const of = partsOwnerOf(doc, filename);
+  const metas = (await col.find({ part: true, of, gen: doc.gen }, META_ONLY).toArray()).filter(m => m.of === of && m.gen === doc.gen).sort((a, b) => a.i - b.i);
+  if (metas.length !== doc.parts || metas.some((m, i) => m.i !== i)) return false;
+  for (const m of metas) {
+    const p = await col.findOne({ _id: m._id });
+    if (typeof p?.json !== 'string') return false;
+    await write(p.json);
+  }
+  return true;
+}
+
+/**
+ * Rewrite every preserved copy of `filePath` (conflict, shrink-protected, local-recovery) as a
+ * stream. `makeRewriter(emit)` → { write(text), end() → { changed } }: it receives the copy's text
+ * in parts and emits the rewritten text through `emit` (in order). Output is written as new chunk
+ * parts as it accumulates; the manifest switches to them only when the rewrite completed and
+ * changed something (otherwise the new parts are deleted). Then parts no manifest references are
+ * deleted (superseded generations of the live doc and of the copies). Single flight per file
+ * (shared with scrubMirrorCopies). Never throws.
+ * { ok, scanned, rewritten, unchanged, unrewritable: [{id, reason}], partsDeleted, bytesRead, bytesWritten }
+ */
+export function rewriteMirrorCopiesStreaming(filePath, makeRewriter) {
+  const filename = path.basename(String(filePath ?? ''));
+  const prev = scrubChains.get(filename) ?? Promise.resolve();
+  const run = prev.then(() => rewriteCopiesOnce(filename, makeRewriter), () => rewriteCopiesOnce(filename, makeRewriter));
+  scrubChains.set(filename, run.catch(() => {}));
+  return run;
+}
+
+async function rewriteCopiesOnce(filename, makeRewriter) {
+  const report = { ok: false, scanned: 0, rewritten: 0, unchanged: 0, unrewritable: [], partsDeleted: 0, bytesRead: 0, bytesWritten: 0 };
+  if (!mirrorConfigured()) return { ...report, ok: true, skipped: 'not-configured' };
+  if (state.role !== 'writer' || !state.leader) return { ...report, skipped: 'not-the-writer' };
+  try {
+    const col = await connect();
+    if (!col) return { ...report, skipped: 'unreachable' };
+    const copies = (await col.find({ conflict: true, of: filename }, META_ONLY).toArray()).filter(d => !d.part);
+    for (const meta of copies) {
+      report.scanned++;
+      const gen = nextGen();
+      let buf = '', idx = 0, written = 0;
+      const queue = [];                                     // output slices not yet written (drained after each input part)
+      const putPart = slice => queue.push(slice);
+      const drain = async () => {
+        while (queue.length) {
+          const slice = queue.shift(), i = idx++;
+          written += Buffer.byteLength(slice, 'utf8');
+          await col.updateOne({ _id: `${meta._id}::part${gen}:${i}` }, { $set: { part: true, of: meta._id, i, gen, json: slice } }, { upsert: true });
+        }
+      };
+      const emit = t => {
+        if (!t) return;
+        buf += t;
+        if (buf.length >= CHUNK_CHARS) {
+          const slices = chunkSlices(buf);
+          buf = slices.pop();
+          for (const s of slices) putPart(s);
+        }
+      };
+      const dropNew = async () => { queue.length = 0; if (typeof col.deleteMany === 'function') for (let i = 0; i < idx; i++) await col.deleteMany({ _id: `${meta._id}::part${gen}:${i}` }); };
+      let rw, complete, result;
+      try {
+        rw = makeRewriter(emit);
+        complete = await feedDocBody(col, meta, filename, async t => { report.bytesRead += Buffer.byteLength(t, 'utf8'); rw.write(t); await drain(); });
+        if (complete) result = rw.end();
+      } catch (err) {
+        await dropNew();
+        report.unrewritable.push({ id: meta._id, reason: `unreadable: ${String(err?.message ?? err).slice(0, 80)}` });
+        continue;
+      }
+      if (!complete) { await dropNew(); report.unrewritable.push({ id: meta._id, reason: 'incomplete' }); continue; }
+      if (!result?.changed) { await dropNew(); report.unchanged++; continue; }
+      if (buf) putPart(buf);
+      await drain();
+      await col.updateOne({ _id: meta._id }, { $set: { scrubbedAt: Date.now(), bytes: written, preservedGen: meta.preservedGen ?? meta.gen ?? null, json: null, chunked: true, parts: idx, gen, partsOf: meta._id } });
+      report.bytesWritten += written;
+      report.rewritten++;
+    }
+    report.partsDeleted = await gcUnreferencedParts(col, filename);
+    report.ok = report.unrewritable.length === 0;
+    if (report.rewritten || report.partsDeleted) log(`${filename}: streaming copy rewrite — ${report.rewritten} preserved cop(ies) rewritten, ${report.partsDeleted} superseded part(s) deleted`);
+  } catch (err) {
+    report.error = String(err?.message ?? err).slice(0, 200);
+  }
+  return report;
+}
+
+/**
+ * Read-only: stream the live doc and every preserved copy of `filePath` through
+ * `makeScanner(id)` → { write(text), end() → any }. { ok, docs: [{ id, kind, complete, result }] }.
+ */
+export async function scanMirrorCopiesStreaming(filePath, makeScanner) {
+  const filename = path.basename(String(filePath ?? ''));
+  if (!mirrorConfigured()) return { ok: false, reason: 'not-configured', docs: [] };
+  try {
+    const col = await connect();
+    if (!col) return { ok: false, reason: 'unreachable', docs: [] };
+    const live = await col.findOne({ _id: filename }, META_ONLY);
+    const copies = (await col.find({ conflict: true, of: filename }, META_ONLY).toArray()).filter(d => !d.part);
+    const docs = [];
+    for (const [kind, meta] of [...(live ? [['live', live]] : []), ...copies.map(c => ['copy', c])]) {
+      const sc = makeScanner(meta._id);
+      let complete = false, result = null, error = null;
+      try { complete = await feedDocBody(col, meta, filename, t => sc.write(t)); if (complete) result = sc.end(); }
+      catch (err) { error = String(err?.message ?? err).slice(0, 120); }
+      docs.push({ id: meta._id, kind, complete, result, ...(error ? { error } : {}) });
+    }
+    // Orphan parts (older than, and not referenced by, their manifest — the rule gcUnreferencedParts
+    // deletes by; newer parts can be a write in flight) are not bodies: count them so a caller can
+    // require that none remain.
+    const refs = new Set();
+    if (live?.chunked) refs.add(`${filename}\u0000${live.gen}`);
+    for (const c of copies) if (c.chunked) refs.add(`${partsOwnerOf(c, filename)}\u0000${c.gen}`);
+    const newest = new Map([[filename, live?.gen ?? -Infinity], ...copies.map(c => [c._id, c.gen ?? -Infinity])]);
+    const inline = new Set(copies.filter(c => !c.chunked).map(c => c._id));
+    const orphanParts = (await col.find({ part: true, of: { $in: [...newest.keys()] } }, META_ONLY).toArray())
+      .filter(p => !refs.has(`${p.of}\u0000${p.gen}`) && (inline.has(p.of) || p.gen < newest.get(p.of))).length;
+    return { ok: true, docs, orphanParts };
+  } catch (err) {
+    return { ok: false, reason: String(err?.message ?? err).slice(0, 120), docs: [] };
+  }
+}
+
+/**
+ * Read back the LIVE mirrored body of a file (verification after a write). { ok, body, gen }
+ * or { ok: false, reason }. Not configured → { ok: false, reason: 'not-configured' }.
+ */
+export async function readMirroredFile(filePath) {
+  const filename = path.basename(String(filePath ?? ''));
+  if (!mirrorConfigured()) return { ok: false, reason: 'not-configured' };
+  try {
+    const col = await connect();
+    if (!col) return { ok: false, reason: 'unreachable' };
+    const live = await col.findOne({ _id: filename });
+    if (!live) return { ok: false, reason: 'absent' };
+    const body = await readBody(col, live, filename);
+    return body == null ? { ok: false, reason: 'incomplete' } : { ok: true, body, gen: live.gen ?? null };
+  } catch (err) {
+    return { ok: false, reason: String(err?.message ?? err).slice(0, 120) };
+  }
+}
+
+/**
+ * TESTS ONLY — rewrite the LIVE doc's body through `fn`, keeping its generation (a corruption
+ * of what Mongo holds, under the same CAS generation, so this instance's next write still lands).
+ */
+export async function __tamperLiveForTests(filePath, fn) {
+  const filename = path.basename(String(filePath ?? ''));
+  const col = await connect();
+  const live = col && await col.findOne({ _id: filename });
+  if (!live) throw new Error('no live doc to tamper');
+  const body = fn(await readBody(col, live, filename));
+  const bytes = Buffer.byteLength(body, 'utf8');
+  if (!live.chunked) { await col.updateOne({ _id: filename, gen: live.gen }, { $set: { json: body, bytes } }); return; }
+  await col.deleteMany({ part: true, of: filename, gen: live.gen });
+  const slices = chunkSlices(body);
+  for (let i = 0; i < slices.length; i++) await col.updateOne({ _id: `${filename}::part${live.gen}:${i}` }, { $set: { part: true, of: filename, i, gen: live.gen, json: slices[i] } }, { upsert: true });
+  await col.updateOne({ _id: filename, gen: live.gen }, { $set: { parts: slices.length, bytes } });
+}
+
+/** Scrub copies of `filePath` preserved from now on, too (debounced). null unregisters. */
+export function registerCopyScrubber(filePath, scrubber) {
+  const filename = path.basename(String(filePath ?? ''));
+  if (!filename) return;
+  if (scrubber) state.copyScrubbers.set(filename, scrubber); else state.copyScrubbers.delete(filename);
+}
+
+function scheduleCopyScrub(filename, delayMs = 2_000) {
+  const scrubber = state.copyScrubbers.get(filename);
+  if (!scrubber || state.scrubTimers.has(filename)) return;
+  const t = setTimeout(() => {
+    state.scrubTimers.delete(filename);
+    scrubMirrorCopies(filename, scrubber).then(r => { if (!r.ok && !r.skipped) warn(`${filename}: scrub of a newly preserved copy incomplete (${JSON.stringify({ unscrubbable: r.unscrubbable.length, live: r.live, error: r.error ?? null })})`); });
+  }, delayMs);
+  t.unref?.();
+  state.scrubTimers.set(filename, t);
+}
+
+async function writeOne(col, filename, payload) {
+  const bytes = payloadBytes(payload);
   await guardShrink(col, filename, bytes);
 
   if (bytes <= CHUNK_BYTES) {
-    await casUpdate(col, filename, { json, updatedAt: Date.now(), chunked: false, parts: 0, bytes, gen: nextGen(), writer: INSTANCE_ID });
-    state.knownBytes.set(filename, bytes);
+    await casUpdate(col, filename, { json: payloadText(payload), updatedAt: Date.now(), chunked: false, parts: 0, bytes, gen: nextGen(), writer: INSTANCE_ID });
+    landed(filename, bytes);
     return;
   }
 
   // Chunked: parts first, generation-stamped; manifest LAST so a concurrent
   // hydration can only ever assemble a COMPLETE generation.
   const gen = nextGen();
-  const slices = chunkSlices(json);
-  const n   = slices.length;
-  for (let i = 0; i < n; i++) {
+  let n = 0;
+  for await (const part of payloadParts(payload)) {   // one part in memory at a time (Phase 4E)
     await col.updateOne(
-      { _id: `${filename}::part${gen}:${i}` },
-      { $set: { part: true, of: filename, i, gen, json: slices[i] } },
+      { _id: `${filename}::part${gen}:${n}` },
+      { $set: { part: true, of: filename, i: n, gen, json: part } },
       { upsert: true },
     );
+    n++;
   }
   await casUpdate(col, filename, { chunked: true, parts: n, gen, updatedAt: Date.now(), bytes, json: null, writer: INSTANCE_ID });
-  state.knownBytes.set(filename, bytes);
+  landed(filename, bytes);
   // GC superseded generations (best-effort; harmless if unsupported/failed —
   // hydration matches parts by gen, so stale parts are inert, just storage).
   // Never while a preserved (conflict) generation of this file exists: its
@@ -1046,26 +1479,28 @@ async function writeOne(col, filename, json) {
 async function upsertLoop(filename) {
   while (state.pending.has(filename)) {
     const json = state.pending.get(filename);
+    const seq = state.pendingSeq.get(filename) ?? 0;
     state.pending.delete(filename);
+    state.pendingSeq.delete(filename);
     try {
       const col = await connect();
       if (!col) {
         // Not configured/reachable yet. Keep the payload — it is the newest
         // state of that store and nothing else is holding a copy.
-        requeue(filename, json);
+        requeue(filename, json, seq);
         return;
       }
       if (!state.leader) {
         // Standing by: another instance holds the writer lease. Keep the
         // newest payload; the heartbeat flushes it the moment we hold it.
-        requeue(filename, json);
+        requeue(filename, json, seq);
         return;
       }
       if (sync.status !== 'verified') {
         // Unverified start (Sprint 1): the backup's state is unknown, so this
         // payload may be an empty store about to replace everyone's data. Keep
         // it queued; establish the backup's state first.
-        requeue(filename, json);
+        requeue(filename, json, seq);
         const ok = await reconcileAfterOutage();
         if (!ok || sync.status !== 'verified') {
           const attempt = (state.retryAttempts.get(filename) ?? 0) + 1;
@@ -1081,11 +1516,15 @@ async function upsertLoop(filename) {
         const b = sync.blocked.get(filename);
         b.preservedAs = await preserveLocal(col, filename, json);
         b.lastPreservedAt = Date.now();
+        releasePayload(json);
+        scheduleCopyScrub(filename);
         state.retryAttempts.delete(filename);
         noteOk();
         continue;
       }
       await writeOne(col, filename, json);
+      if (seq > (state.ackSeq.get(filename) ?? 0)) state.ackSeq.set(filename, seq);   // awaitMirrored
+      releasePayload(json);
       recordLineage(filename, state.knownGen.get(filename));   // the local copy now equals this generation
       state.lastWriteAt = Date.now();
       state.retryAttempts.delete(filename);
@@ -1098,13 +1537,13 @@ async function upsertLoop(filename) {
         state.shrinkRefused += 1;
         sync.blocked.set(filename, { reason: 'shrink-refused', remoteGen: state.knownGen.get(filename) ?? null, since: Date.now(), preservedAs: null });
         warn(`SHRINK REFUSED — ${err.message}; the backup is left untouched and this payload is preserved as a local-recovery copy`);
-        requeue(filename, json);
+        requeue(filename, json, seq);
         continue;
       }
       // DO NOT DROP. Before this, a failed upsert discarded the JSON and only
       // "retried" if the store happened to be written again — so a transient
       // Atlas outage silently cost a low-traffic store its newest generation.
-      requeue(filename, json);
+      requeue(filename, json, seq);
       const attempt = (state.retryAttempts.get(filename) ?? 0) + 1;
       state.retryAttempts.set(filename, attempt);
       noteFailure(`upsert failed for ${filename}`, err);
@@ -1119,9 +1558,46 @@ async function upsertLoop(filename) {
  * may have coalesced a fresher generation of the same store while this attempt
  * was in flight; that one wins, and the stale copy is correctly discarded.
  */
-function requeue(filename, json) {
-  if (!state.pending.has(filename)) state.pending.set(filename, json);
+function requeue(filename, json, seq = 0) {
+  if (!state.pending.has(filename)) { state.pending.set(filename, json); state.pendingSeq.set(filename, seq); }
+  else releasePayload(json);                 // a newer payload supersedes it
 }
+
+// ── File-snapshot payloads (2026-11-28, Gmail Phase 4E) ──────────────────────
+// A payload is either the store's JSON string (every store, as before) or, for a store
+// written in pieces (atomicWriteChunksSync), a SNAPSHOT of the file just written: a clone
+// (copy-on-write where supported, else a copy) taken in the same tick as the write, so it is
+// exactly that generation even if the store is written again meanwhile. It is uploaded in
+// CHUNK_BYTES-sized parts read from disk and decoded with a UTF-8 StringDecoder (a part
+// never ends inside a character: concatenated parts are exactly the file's text), then
+// deleted. The store is never one string in memory on this path.
+function payloadBytes(p) { return typeof p === 'string' ? Buffer.byteLength(p, 'utf8') : p.bytes; }
+function payloadText(p) { return typeof p === 'string' ? p : fs.readFileSync(p.snapshot, 'utf8'); }
+async function* payloadParts(p) {
+  if (typeof p === 'string') { for (const slice of chunkSlices(p)) yield slice; return; }
+  const fd = fs.openSync(p.snapshot, 'r');
+  try {
+    const decoder = new StringDecoder('utf8');
+    // Parts of at most SNAPSHOT_PART_BYTES (2 MB): a part is decoded to one string, which V8 keeps
+    // at 2 bytes/char — a 10 MB part was a ~20 MB transient, twice (upload, verification read).
+    // Part size is free (hydration concatenates by index); CHUNK_BYTES still decides chunking.
+    const buf = Buffer.allocUnsafe(Math.min(CHUNK_BYTES, SNAPSHOT_PART_BYTES, Math.max(1, p.bytes)));
+    for (;;) {
+      const n = fs.readSync(fd, buf, 0, buf.length, null);
+      if (!n) break;
+      const text = decoder.write(n === buf.length ? buf : buf.subarray(0, n));
+      if (text) yield text;
+    }
+    const tail = decoder.end();
+    if (tail) yield tail;
+  } finally { fs.closeSync(fd); }
+}
+function releasePayload(p) {
+  if (p && typeof p === 'object' && p.snapshot) { try { fs.unlinkSync(p.snapshot); } catch { /* already gone */ } }
+}
+let snapshotCounter = 0;
+const SNAPSHOT_PART_BYTES = 2 * 1024 * 1024;
+const SNAPSHOT_RE = /^\..+\.mirror-\d+-\d+$/;
 
 /** Re-drive one file after a jittered backoff. Unref'd: never holds the process open. */
 function scheduleRetry(filename, attempt) {
@@ -1181,10 +1657,96 @@ export function mirrorWrite(filePath, json) {
   if (!configured) return;
   if (state.role !== 'writer') return;   // readers never write the shared mirror
   if (typeof json !== 'string') return;
+  enqueue(path.basename(filePath), json);
+}
 
-  const filename = path.basename(filePath);
-  state.pending.set(filename, json);
+function enqueue(filename, payload) {
+  const seq = (state.writeSeq.get(filename) ?? 0) + 1;
+  state.writeSeq.set(filename, seq);
+  const older = state.pending.get(filename);
+  if (older !== undefined && older !== payload) releasePayload(older);   // coalesced: the newest wins
+  state.pending.set(filename, payload);
+  state.pendingSeq.set(filename, seq);
   drive(filename);
+}
+
+/**
+ * Phase 4E — mirror the file just written at `filePath` (atomicWriteChunksSync) without
+ * reading it into one string: snapshot it now (a clone) and upload the snapshot
+ * in parts. Same queue, coalescing, CAS, shrink guard and awaitMirrored as mirrorWrite.
+ */
+export function mirrorWriteFile(filePath) {
+  const configured = state.collection || (process.env.MONGO_URI && process.env.AQUA_DISABLE_MONGO_MIRROR !== '1');
+  if (!configured) return;
+  if (state.role !== 'writer') return;
+  const filename = path.basename(filePath);
+  const snapshot = path.join(path.dirname(filePath), `.${filename}.mirror-${process.pid}-${++snapshotCounter}`);
+  // A CLONE, never a hard link: a hard link shares the inode, so any in-place rewrite of the
+  // store file would change the snapshot under the upload. COPYFILE_FICLONE = copy-on-write
+  // where the filesystem supports it, otherwise a kernel-side copy; no JS heap either way.
+  try { fs.copyFileSync(filePath, snapshot, fs.constants.COPYFILE_FICLONE); }
+  catch { try { fs.copyFileSync(filePath, snapshot); } catch (err) { warn(`${filename}: could not snapshot the file for the mirror (${err.message}) — not mirrored this time`); return; } }
+  enqueue(filename, { snapshot, bytes: fs.statSync(snapshot).size });
+}
+
+/**
+ * Phase 4F (2026-11-29, prototype) — ERASE a file from the mirror: its live doc, its chunk parts
+ * and every preserved copy of it (with their parts). A queued payload for the file is dropped
+ * first and an in-flight write is awaited, so nothing lands after the delete. For files that
+ * stop existing on purpose (the encrypted raw-content segments of an erased source).
+ * { ok, deleted } | { ok: false, reason }. Not configured → ok (nothing exists to delete).
+ */
+export async function mirrorDeleteFile(filePath) {
+  const filename = path.basename(String(filePath ?? ''));
+  if (!filename) return { ok: false, reason: 'no-file' };
+  if (!mirrorConfigured()) return { ok: true, deleted: 0, skipped: 'not-configured' };
+  if (state.role !== 'writer') return { ok: false, reason: 'reader' };
+  const queued = state.pending.get(filename);
+  if (queued !== undefined) { releasePayload(queued); state.pending.delete(filename); state.pendingSeq.delete(filename); }
+  const t = state.retryTimers.get(filename);
+  if (t) { clearTimeout(t); state.retryTimers.delete(filename); }
+  try { await state.inflight.get(filename); } catch { /* the write's own error is reported elsewhere */ }
+  if (!state.leader) return { ok: false, reason: 'standby' };
+  try {
+    const col = await connect();
+    if (!col) return { ok: false, reason: 'unreachable' };
+    if (typeof col.deleteMany !== 'function') return { ok: false, reason: 'unsupported' };
+    let deleted = 0;
+    const copies = (await col.find({ conflict: true, of: filename }, META_ONLY).toArray()).filter(d => !d.part);
+    for (const c of copies) { await col.deleteMany({ part: true, of: c._id }); await col.deleteMany({ _id: c._id }); deleted++; }
+    await col.deleteMany({ part: true, of: filename });
+    if (await col.findOne({ _id: filename }, META_ONLY)) { await col.deleteMany({ _id: filename }); deleted++; }
+    for (const m of [state.knownGen, state.knownBytes, state.shrinkCredit, state.writeSeq, state.ackSeq]) m.delete(filename);
+    return { ok: true, deleted };
+  } catch (err) {
+    return { ok: false, reason: String(err?.message ?? err).slice(0, 120) };
+  }
+}
+
+/**
+ * Phase 4E — stream the LIVE mirrored body of a file to `onChunk(text)` one part at a time
+ * (verification without assembling the whole body). { ok, gen, parts } | { ok: false, reason }.
+ */
+export async function streamMirroredFile(filePath, onChunk) {
+  const filename = path.basename(String(filePath ?? ''));
+  if (!mirrorConfigured()) return { ok: false, reason: 'not-configured' };
+  try {
+    const col = await connect();
+    if (!col) return { ok: false, reason: 'unreachable' };
+    const live = await col.findOne({ _id: filename }, META_ONLY);
+    if (!live) return { ok: false, reason: 'absent' };
+    if (!live.chunked) { const d = await col.findOne({ _id: filename }); onChunk(d?.json ?? ''); return { ok: typeof d?.json === 'string', gen: live.gen ?? null, parts: 0 }; }
+    const metas = (await col.find({ part: true, of: filename, gen: live.gen }, META_ONLY).toArray()).filter(m => m.of === filename && m.gen === live.gen).sort((a, b) => a.i - b.i);
+    if (metas.length !== live.parts || metas.some((m, i) => m.i !== i)) return { ok: false, reason: 'incomplete' };
+    for (const m of metas) {
+      const part = await col.findOne({ _id: m._id });
+      if (typeof part?.json !== 'string') return { ok: false, reason: 'incomplete' };
+      onChunk(part.json);
+    }
+    return { ok: true, gen: live.gen, parts: metas.length };
+  } catch (err) {
+    return { ok: false, reason: String(err?.message ?? err).slice(0, 120) };
+  }
 }
 
 /**
@@ -1344,6 +1906,8 @@ export function __resetForTests() {
   });
   state.knownGen.clear();
   state.knownBytes.clear();
+  for (const t of state.scrubTimers.values()) clearTimeout(t);
+  for (const k of ['writeSeq', 'pendingSeq', 'ackSeq', 'shrinkCredit', 'copyScrubbers', 'scrubTimers']) state[k].clear();
   state.pending.clear();
   state.inflight.clear();
   state.retryTimers.clear();
