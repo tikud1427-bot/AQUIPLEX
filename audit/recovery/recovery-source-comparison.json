@@ -1,0 +1,1770 @@
+{
+  "generatedAt": "2026-11-24T06:03:52.359Z",
+  "input": {
+    "original": "aqua_kv.bson",
+    "originalSha256": "c6bfbbb6b673fcd562074abf701ca74eb3c9f7bcc05409a3ebe99b170bda5818",
+    "workingCopySha256": "c6bfbbb6b673fcd562074abf701ca74eb3c9f7bcc05409a3ebe99b170bda5818",
+    "documents": 139
+  },
+  "lossEvent": {
+    "preservedAt": "2026-11-16T09:24:00.805Z",
+    "byHost": "srv-d6pg2d7afjfc73ep32f0-hibernate-7fcd58fb75-ncrlt"
+  },
+  "storesOverview": [
+    {
+      "store": ".aqua-attachments.json",
+      "sourceId": ".aqua-attachments.json",
+      "kind": "live",
+      "host": "srv-d6pg2d7afjfc73ep32f0-hibernate-56b65987bf-f2zgl",
+      "at": "2026-11-14T04:22:12.683Z",
+      "genAt": "2026-11-14T04:22:12.683Z",
+      "bytes": 799553,
+      "sha256": "28e4ed01923b5b80d02f75a645491e0b9321b5bad1eab2c981c74053b6890b5b",
+      "integrity": "complete",
+      "parseOk": true,
+      "role": "current-live"
+    },
+    {
+      "store": ".aqua-attachments.json",
+      "sourceId": "conflict/.aqua-attachments.json/local-DESKTOP-R738ETQ:6404:538bd8",
+      "kind": "local",
+      "host": "DESKTOP-R738ETQ",
+      "at": "2026-11-14T07:55:30.401Z",
+      "genAt": null,
+      "bytes": 615501,
+      "sha256": "4aa383127107eb4c58659394e7fba62d39b9943906f36cb11805079d7363c46e",
+      "integrity": "complete",
+      "parseOk": true,
+      "role": "developer-machine"
+    },
+    {
+      "store": ".aqua-attachments.json",
+      "sourceId": "conflict/.aqua-attachments.json/local-srv-d6pg2d7afjfc73ep32f0-hibernate-77cc4db754-kwkjm:83:6e8227",
+      "kind": "local",
+      "host": "srv-d6pg2d7afjfc73ep32f0-hibernate-77cc4db754-kwkjm",
+      "at": "2026-11-18T15:28:08.418Z",
+      "genAt": null,
+      "bytes": 140,
+      "sha256": "2da05f8f67b9194235be60c7f0b601bb943e12cea419a7da37143a6e466d31e9",
+      "integrity": "complete",
+      "parseOk": true,
+      "role": "stranded-production-writes"
+    },
+    {
+      "store": ".aqua-attachments.json",
+      "sourceId": "conflict/.aqua-attachments.json/local-srv-d6pg2d7afjfc73ep32f0-hibernate-77cc4db754-dvdw9:64:a44b7f",
+      "kind": "local",
+      "host": "srv-d6pg2d7afjfc73ep32f0-hibernate-77cc4db754-dvdw9",
+      "at": "2026-11-23T12:02:44.721Z",
+      "genAt": null,
+      "bytes": 2898,
+      "sha256": "c4cfc5405eac10d6eed7f515a5aeae86693b653c71321668d2489a185660f628",
+      "integrity": "complete",
+      "parseOk": true,
+      "role": "stranded-production-writes"
+    },
+    {
+      "store": ".aqua-brain.json",
+      "sourceId": ".aqua-brain.json",
+      "kind": "live",
+      "host": "srv-d6pg2d7afjfc73ep32f0-hibernate-59c49b7cff-r9ts9",
+      "at": "2026-10-23T18:47:51.093Z",
+      "genAt": "2026-10-23T18:47:51.093Z",
+      "bytes": 15778,
+      "sha256": "a04f415f60b6ffdcdbbb9fe3eb6b9d766472da867575dabaa2eaf01c13406c4b",
+      "integrity": "complete",
+      "parseOk": true,
+      "role": "current-live"
+    },
+    {
+      "store": ".aqua-cognition.json",
+      "sourceId": "conflict/.aqua-cognition.json/local-DESKTOP-R738ETQ:6404:538bd8",
+      "kind": "local",
+      "host": "DESKTOP-R738ETQ",
+      "at": "2026-11-14T07:56:05.827Z",
+      "genAt": null,
+      "bytes": 9964,
+      "sha256": "e95cb910f92bfe06c260214be24fadd85d109341799e54941a1d51c2d1409210",
+      "integrity": "complete",
+      "parseOk": true,
+      "role": "developer-machine"
+    },
+    {
+      "store": ".aqua-cognition.json",
+      "sourceId": "conflict/.aqua-cognition.json/local-DESKTOP-R738ETQ:14496:b44dc2",
+      "kind": "local",
+      "host": "DESKTOP-R738ETQ",
+      "at": "2026-11-15T11:50:05.853Z",
+      "genAt": null,
+      "bytes": 9998,
+      "sha256": "e9e4d51a4f1352cea1ee9863dbc0fa519e51fe4d482ad9ab36e433784867a7db",
+      "integrity": "complete",
+      "parseOk": true,
+      "role": "developer-machine"
+    },
+    {
+      "store": ".aqua-cognition.json",
+      "sourceId": "conflict/.aqua-cognition.json/1794750463254011",
+      "kind": "preserved",
+      "host": "srv-d6pg2d7afjfc73ep32f0-hibernate-7fcd58fb75-ncrlt",
+      "at": "2026-11-15T13:47:43.254Z",
+      "genAt": "2026-11-15T13:47:43.254Z",
+      "bytes": 9996,
+      "sha256": "3b1efffc25786877ac1acbe2d8f9689dd92fb204205209ead6a87e96da8e4dd8",
+      "integrity": "complete",
+      "parseOk": true,
+      "role": "pre-loss-baseline"
+    },
+    {
+      "store": ".aqua-cognition.json",
+      "sourceId": "conflict/.aqua-cognition.json/local-srv-d6pg2d7afjfc73ep32f0-hibernate-77cc4db754-kwkjm:83:6e8227",
+      "kind": "local",
+      "host": "srv-d6pg2d7afjfc73ep32f0-hibernate-77cc4db754-kwkjm",
+      "at": "2026-11-22T06:22:03.825Z",
+      "genAt": null,
+      "bytes": 4029,
+      "sha256": "02433b066f8b61aeebb2208c9712908f7fd60dee67a35e020007d9f24c73b945",
+      "integrity": "complete",
+      "parseOk": true,
+      "role": "stranded-production-writes"
+    },
+    {
+      "store": ".aqua-cognition.json",
+      "sourceId": "conflict/.aqua-cognition.json/local-DESKTOP-R738ETQ:16716:44946d",
+      "kind": "local",
+      "host": "DESKTOP-R738ETQ",
+      "at": "2026-11-23T17:19:05.107Z",
+      "genAt": null,
+      "bytes": 9980,
+      "sha256": "95c281da55a6683190e12d39a17c0da2c702f8d8721d767adcadbebb10c6aaa8",
+      "integrity": "complete",
+      "parseOk": true,
+      "role": "developer-machine"
+    },
+    {
+      "store": ".aqua-cognition.json",
+      "sourceId": "conflict/.aqua-cognition.json/local-srv-d6pg2d7afjfc73ep32f0-hibernate-77cc4db754-dvdw9:64:a44b7f",
+      "kind": "local",
+      "host": "srv-d6pg2d7afjfc73ep32f0-hibernate-77cc4db754-dvdw9",
+      "at": "2026-11-23T17:39:07.170Z",
+      "genAt": null,
+      "bytes": 1126,
+      "sha256": "694cb78f3eb6c6b3318283b9d2c4fb62d95f8d05c724095a47fc2883893527c8",
+      "integrity": "complete",
+      "parseOk": true,
+      "role": "stranded-production-writes"
+    },
+    {
+      "store": ".aqua-cognition.json",
+      "sourceId": ".aqua-cognition.json",
+      "kind": "live",
+      "host": "srv-d6pg2d7afjfc73ep32f0-hibernate-565c9bfc9b-8bcbl",
+      "at": "2026-11-23T23:09:53.767Z",
+      "genAt": "2026-11-23T23:09:53.767Z",
+      "bytes": 783,
+      "sha256": "f84ba65db276e18423052c814871c14462b75b8d48be041b500fcf92f690d9e0",
+      "integrity": "complete",
+      "parseOk": true,
+      "role": "current-live"
+    },
+    {
+      "store": ".aqua-evidence.json",
+      "sourceId": "conflict/.aqua-evidence.json/local-DESKTOP-R738ETQ:6404:538bd8",
+      "kind": "local",
+      "host": "DESKTOP-R738ETQ",
+      "at": "2026-11-14T07:56:06.010Z",
+      "genAt": null,
+      "bytes": 1230149,
+      "sha256": "8b1e0ca74312f824a18a7dc799f671c1abbbef7d7b66276474d0a0012fca007a",
+      "integrity": "complete",
+      "parseOk": true,
+      "role": "developer-machine"
+    },
+    {
+      "store": ".aqua-evidence.json",
+      "sourceId": "conflict/.aqua-evidence.json/local-srv-d6pg2d7afjfc73ep32f0-hibernate-77cc4db754-kwkjm:83:6e8227",
+      "kind": "local",
+      "host": "srv-d6pg2d7afjfc73ep32f0-hibernate-77cc4db754-kwkjm",
+      "at": "2026-11-21T01:41:24.634Z",
+      "genAt": null,
+      "bytes": 99907,
+      "sha256": "3aa187910c9a23c9903ad60ed1fffd364af449bacdbeb4e751e4de04a71ff036",
+      "integrity": "complete",
+      "parseOk": true,
+      "role": "stranded-production-writes"
+    },
+    {
+      "store": ".aqua-evidence.json",
+      "sourceId": "conflict/.aqua-evidence.json/local-srv-d6pg2d7afjfc73ep32f0-hibernate-77cc4db754-dvdw9:64:a44b7f",
+      "kind": "local",
+      "host": "srv-d6pg2d7afjfc73ep32f0-hibernate-77cc4db754-dvdw9",
+      "at": "2026-11-23T17:39:07.267Z",
+      "genAt": null,
+      "bytes": 9288,
+      "sha256": "6de1ac5f3e2c5b24950817c2ed2865d8096f9ce8bbf90ad9e23fcb813b49072e",
+      "integrity": "complete",
+      "parseOk": true,
+      "role": "stranded-production-writes"
+    },
+    {
+      "store": ".aqua-evidence.json",
+      "sourceId": ".aqua-evidence.json",
+      "kind": "live",
+      "host": "srv-d6pg2d7afjfc73ep32f0-hibernate-565c9bfc9b-8bcbl",
+      "at": "2026-11-23T23:09:54.374Z",
+      "genAt": "2026-11-23T23:09:54.374Z",
+      "bytes": 1243116,
+      "sha256": "b15fa5376ea4d8d3729d85836ce46a2df74e4ef2ff5e4d505c1e542428e3df52",
+      "integrity": "complete",
+      "parseOk": true,
+      "role": "current-live"
+    },
+    {
+      "store": ".aqua-fileindex.json",
+      "sourceId": ".aqua-fileindex.json",
+      "kind": "live",
+      "host": "srv-d6pg2d7afjfc73ep32f0-hibernate-56b65987bf-f2zgl",
+      "at": "2026-11-14T04:22:12.279Z",
+      "genAt": "2026-11-14T04:22:12.279Z",
+      "bytes": 127741,
+      "sha256": "8c1e20e93a37b609bc0e380f9634dd9970258c5e847de0a5d71afffabc8f2f96",
+      "integrity": "complete",
+      "parseOk": true,
+      "role": "current-live"
+    },
+    {
+      "store": ".aqua-fileindex.json",
+      "sourceId": "conflict/.aqua-fileindex.json/local-DESKTOP-R738ETQ:6404:538bd8",
+      "kind": "local",
+      "host": "DESKTOP-R738ETQ",
+      "at": "2026-11-14T07:55:39.005Z",
+      "genAt": null,
+      "bytes": 122563,
+      "sha256": "089d089bd7f772cec7aa8b07b005f139be9f71b12b8cc4242187adb9941742e8",
+      "integrity": "complete",
+      "parseOk": true,
+      "role": "developer-machine"
+    },
+    {
+      "store": ".aqua-fileindex.json",
+      "sourceId": "conflict/.aqua-fileindex.json/local-srv-d6pg2d7afjfc73ep32f0-hibernate-77cc4db754-kwkjm:83:6e8227",
+      "kind": "local",
+      "host": "srv-d6pg2d7afjfc73ep32f0-hibernate-77cc4db754-kwkjm",
+      "at": "2026-11-18T15:28:05.721Z",
+      "genAt": null,
+      "bytes": 4215,
+      "sha256": "896202c9137724832d5fb7d1dd897b593c9cd2d192488339d30e824ac413eab2",
+      "integrity": "complete",
+      "parseOk": true,
+      "role": "stranded-production-writes"
+    },
+    {
+      "store": ".aqua-fileindex.json",
+      "sourceId": "conflict/.aqua-fileindex.json/local-srv-d6pg2d7afjfc73ep32f0-hibernate-77cc4db754-dvdw9:64:a44b7f",
+      "kind": "local",
+      "host": "srv-d6pg2d7afjfc73ep32f0-hibernate-77cc4db754-dvdw9",
+      "at": "2026-11-23T12:02:44.720Z",
+      "genAt": null,
+      "bytes": 1209,
+      "sha256": "b438134466f514d041a710819d8fc9d39ed15ef41cc48d5fc1d4afa6c6d33c6f",
+      "integrity": "complete",
+      "parseOk": true,
+      "role": "stranded-production-writes"
+    },
+    {
+      "store": ".aqua-history.json",
+      "sourceId": "conflict/.aqua-history.json/local-DESKTOP-R738ETQ:6404:538bd8",
+      "kind": "local",
+      "host": "DESKTOP-R738ETQ",
+      "at": "2026-11-14T07:55:27.681Z",
+      "genAt": null,
+      "bytes": 1411651,
+      "sha256": "9000472b29f900e94ed1d37e9fee3cb086d015eede1fa9ec7648583201073205",
+      "integrity": "complete",
+      "parseOk": true,
+      "role": "developer-machine"
+    },
+    {
+      "store": ".aqua-history.json",
+      "sourceId": "conflict/.aqua-history.json/1794644118559006",
+      "kind": "preserved",
+      "host": "srv-d6pg2d7afjfc73ep32f0-hibernate-7fcd58fb75-ncrlt",
+      "at": "2026-11-14T08:15:18.559Z",
+      "genAt": "2026-11-14T08:15:18.559Z",
+      "bytes": 1416047,
+      "sha256": "30bac9499b470feac83e41cee1d7ddd45eecef13ea0436877e649756d816e7dc",
+      "integrity": "complete",
+      "parseOk": true,
+      "role": "pre-loss-baseline"
+    },
+    {
+      "store": ".aqua-history.json",
+      "sourceId": "conflict/.aqua-history.json/local-DESKTOP-R738ETQ:14496:b44dc2",
+      "kind": "local",
+      "host": "DESKTOP-R738ETQ",
+      "at": "2026-11-15T11:49:45.656Z",
+      "genAt": null,
+      "bytes": 1419037,
+      "sha256": "f3b57f49e38a636f08758788774c90f8d6af6af0fda28caac239e5648bd66f84",
+      "integrity": "complete",
+      "parseOk": true,
+      "role": "developer-machine"
+    },
+    {
+      "store": ".aqua-history.json",
+      "sourceId": "conflict/.aqua-history.json/local-srv-d6pg2d7afjfc73ep32f0-hibernate-77cc4db754-kwkjm:83:6e8227",
+      "kind": "local",
+      "host": "srv-d6pg2d7afjfc73ep32f0-hibernate-77cc4db754-kwkjm",
+      "at": "2026-11-22T06:22:03.827Z",
+      "genAt": null,
+      "bytes": 133241,
+      "sha256": "a5a1bf9ff8a7c499291cac16c8bebd4273c9af65ec29a208558a755a6b1786ba",
+      "integrity": "complete",
+      "parseOk": true,
+      "role": "stranded-production-writes"
+    },
+    {
+      "store": ".aqua-history.json",
+      "sourceId": "conflict/.aqua-history.json/local-DESKTOP-R738ETQ:16716:44946d",
+      "kind": "local",
+      "host": "DESKTOP-R738ETQ",
+      "at": "2026-11-23T17:18:08.347Z",
+      "genAt": null,
+      "bytes": 1425060,
+      "sha256": "c7d4d70b695270750d9fd602f5db289020e199f7d961f460fa6c2535fbbfcafe",
+      "integrity": "complete",
+      "parseOk": true,
+      "role": "developer-machine"
+    },
+    {
+      "store": ".aqua-history.json",
+      "sourceId": "conflict/.aqua-history.json/local-srv-d6pg2d7afjfc73ep32f0-hibernate-77cc4db754-dvdw9:64:a44b7f",
+      "kind": "local",
+      "host": "srv-d6pg2d7afjfc73ep32f0-hibernate-77cc4db754-dvdw9",
+      "at": "2026-11-23T17:39:07.175Z",
+      "genAt": null,
+      "bytes": 29826,
+      "sha256": "aa576e97418e44dfc9338468450e63471c245541e72aa07943926f1bde1265e8",
+      "integrity": "complete",
+      "parseOk": true,
+      "role": "stranded-production-writes"
+    },
+    {
+      "store": ".aqua-history.json",
+      "sourceId": ".aqua-history.json",
+      "kind": "live",
+      "host": "srv-d6pg2d7afjfc73ep32f0-hibernate-565c9bfc9b-8bcbl",
+      "at": "2026-11-23T23:09:53.766Z",
+      "genAt": "2026-11-23T23:09:53.766Z",
+      "bytes": 3294,
+      "sha256": "f7484055ad95c2e734f1cc3c9293a478985cfaa018ce700daf140073fb3fdc0f",
+      "integrity": "complete",
+      "parseOk": true,
+      "role": "current-live"
+    },
+    {
+      "store": ".aqua-ids.json",
+      "sourceId": "conflict/.aqua-ids.json/local-DESKTOP-R738ETQ:6404:538bd8",
+      "kind": "local",
+      "host": "DESKTOP-R738ETQ",
+      "at": "2026-11-14T07:56:08.626Z",
+      "genAt": null,
+      "bytes": 17780,
+      "sha256": "a1ab483df0d1ec2cf122907cdcedb2df9937ed0160ed429c4321f0a73f7acb35",
+      "integrity": "complete",
+      "parseOk": true,
+      "role": "developer-machine"
+    },
+    {
+      "store": ".aqua-ids.json",
+      "sourceId": "conflict/.aqua-ids.json/1794644119849008",
+      "kind": "preserved",
+      "host": "srv-d6pg2d7afjfc73ep32f0-hibernate-7fcd58fb75-ncrlt",
+      "at": "2026-11-14T08:15:19.849Z",
+      "genAt": "2026-11-14T08:15:19.849Z",
+      "bytes": 18785,
+      "sha256": "6bb94bfce734eb00a99fd4d30670f737f88cfcd53509555403219b76827966c3",
+      "integrity": "complete",
+      "parseOk": true,
+      "role": "pre-loss-baseline"
+    },
+    {
+      "store": ".aqua-ids.json",
+      "sourceId": "conflict/.aqua-ids.json/local-DESKTOP-R738ETQ:14496:b44dc2",
+      "kind": "local",
+      "host": "DESKTOP-R738ETQ",
+      "at": "2026-11-15T11:50:05.973Z",
+      "genAt": null,
+      "bytes": 18991,
+      "sha256": "121025a1aa71f407677a5966eabed373ca21e7ae7cd2b644aa790e34acdc511b",
+      "integrity": "complete",
+      "parseOk": true,
+      "role": "developer-machine"
+    },
+    {
+      "store": ".aqua-ids.json",
+      "sourceId": "conflict/.aqua-ids.json/local-srv-d6pg2d7afjfc73ep32f0-hibernate-77cc4db754-kwkjm:83:6e8227",
+      "kind": "local",
+      "host": "srv-d6pg2d7afjfc73ep32f0-hibernate-77cc4db754-kwkjm",
+      "at": "2026-11-22T06:21:01.018Z",
+      "genAt": null,
+      "bytes": 4818,
+      "sha256": "71f3de6bc7f7cde42cd3f7ff7b39dcef67b61b1593081d041e3d3f5de3c9ec60",
+      "integrity": "complete",
+      "parseOk": true,
+      "role": "stranded-production-writes"
+    },
+    {
+      "store": ".aqua-ids.json",
+      "sourceId": "conflict/.aqua-ids.json/local-srv-d6pg2d7afjfc73ep32f0-hibernate-77cc4db754-dvdw9:64:a44b7f",
+      "kind": "local",
+      "host": "srv-d6pg2d7afjfc73ep32f0-hibernate-77cc4db754-dvdw9",
+      "at": "2026-11-23T12:01:11.684Z",
+      "genAt": null,
+      "bytes": 458,
+      "sha256": "59838643f9882bfae48699e3cb548cd9cd642ba24dbcd68bfdef52ddbb47515f",
+      "integrity": "complete",
+      "parseOk": true,
+      "role": "stranded-production-writes"
+    },
+    {
+      "store": ".aqua-ids.json",
+      "sourceId": "conflict/.aqua-ids.json/local-DESKTOP-R738ETQ:16716:44946d",
+      "kind": "local",
+      "host": "DESKTOP-R738ETQ",
+      "at": "2026-11-23T17:19:05.209Z",
+      "genAt": null,
+      "bytes": 18785,
+      "sha256": "6bb94bfce734eb00a99fd4d30670f737f88cfcd53509555403219b76827966c3",
+      "integrity": "complete",
+      "parseOk": true,
+      "role": "developer-machine"
+    },
+    {
+      "store": ".aqua-ids.json",
+      "sourceId": ".aqua-ids.json",
+      "kind": "live",
+      "host": "srv-d6pg2d7afjfc73ep32f0-hibernate-565c9bfc9b-8bcbl",
+      "at": "2026-11-23T23:10:10.772Z",
+      "genAt": "2026-11-23T23:10:10.772Z",
+      "bytes": 1362,
+      "sha256": "f22ce564d078d9c00abc01bb164204a94fe21884ec784407ff91f5d74a252fd6",
+      "integrity": "complete",
+      "parseOk": true,
+      "role": "current-live"
+    },
+    {
+      "store": ".aqua-index.json",
+      "sourceId": ".aqua-index.json",
+      "kind": "live",
+      "host": "srv-d6pg2d7afjfc73ep32f0-hibernate-75dbfdfb9-lxzh4",
+      "at": "2026-11-04T07:54:25.133Z",
+      "genAt": "2026-11-04T07:54:19.341Z",
+      "bytes": 23350407,
+      "sha256": "41fd7269d01d7794d49298fd105a54b0b7aba2e8525868c69b410991550a8e73",
+      "integrity": "complete",
+      "parseOk": true,
+      "role": "current-live"
+    },
+    {
+      "store": ".aqua-ledger.json",
+      "sourceId": "conflict/.aqua-ledger.json/local-DESKTOP-R738ETQ:6404:538bd8",
+      "kind": "local",
+      "host": "DESKTOP-R738ETQ",
+      "at": "2026-11-14T07:55:34.528Z",
+      "genAt": null,
+      "bytes": 5272,
+      "sha256": "02cb925dcfe633ff9efc4edd8e3854de83497ee072479fb6bbadff09788efac6",
+      "integrity": "complete",
+      "parseOk": true,
+      "role": "developer-machine"
+    },
+    {
+      "store": ".aqua-ledger.json",
+      "sourceId": "conflict/.aqua-ledger.json/1794644117257005",
+      "kind": "preserved",
+      "host": "srv-d6pg2d7afjfc73ep32f0-hibernate-7fcd58fb75-ncrlt",
+      "at": "2026-11-14T08:15:17.257Z",
+      "genAt": "2026-11-14T08:15:17.257Z",
+      "bytes": 5274,
+      "sha256": "6faaa9403beac5508de0d925b0b3bf37497fa73f01ef681a7a1a757539a4caed",
+      "integrity": "complete",
+      "parseOk": true,
+      "role": "pre-loss-baseline"
+    },
+    {
+      "store": ".aqua-ledger.json",
+      "sourceId": "conflict/.aqua-ledger.json/local-DESKTOP-R738ETQ:14496:b44dc2",
+      "kind": "local",
+      "host": "DESKTOP-R738ETQ",
+      "at": "2026-11-15T11:49:49.382Z",
+      "genAt": null,
+      "bytes": 5274,
+      "sha256": "112dad07a9f302fae3d06be8d06fb2b764444b3e721d1327580d0c5a3e892ddb",
+      "integrity": "complete",
+      "parseOk": true,
+      "role": "developer-machine"
+    },
+    {
+      "store": ".aqua-ledger.json",
+      "sourceId": "conflict/.aqua-ledger.json/local-srv-d6pg2d7afjfc73ep32f0-hibernate-77cc4db754-kwkjm:83:6e8227",
+      "kind": "local",
+      "host": "srv-d6pg2d7afjfc73ep32f0-hibernate-77cc4db754-kwkjm",
+      "at": "2026-11-22T06:21:41.420Z",
+      "genAt": null,
+      "bytes": 2947,
+      "sha256": "99e762e98a40ba8b90b35c9d88dc81728bab4998ad75511825962f3c9b5a56da",
+      "integrity": "complete",
+      "parseOk": true,
+      "role": "stranded-production-writes"
+    },
+    {
+      "store": ".aqua-ledger.json",
+      "sourceId": "conflict/.aqua-ledger.json/local-DESKTOP-R738ETQ:16716:44946d",
+      "kind": "local",
+      "host": "DESKTOP-R738ETQ",
+      "at": "2026-11-23T17:18:49.372Z",
+      "genAt": null,
+      "bytes": 5316,
+      "sha256": "1a461c5db3713571f0f819e53a5351e947d502c1a8ecf5bbe8fa9706e0b9957c",
+      "integrity": "complete",
+      "parseOk": true,
+      "role": "developer-machine"
+    },
+    {
+      "store": ".aqua-ledger.json",
+      "sourceId": "conflict/.aqua-ledger.json/local-srv-d6pg2d7afjfc73ep32f0-hibernate-77cc4db754-dvdw9:64:a44b7f",
+      "kind": "local",
+      "host": "srv-d6pg2d7afjfc73ep32f0-hibernate-77cc4db754-dvdw9",
+      "at": "2026-11-23T17:39:07.179Z",
+      "genAt": null,
+      "bytes": 861,
+      "sha256": "7f7996e87e43069e3734689f2abdc575582551937598dbf1bafc9182a6b9758c",
+      "integrity": "complete",
+      "parseOk": true,
+      "role": "stranded-production-writes"
+    },
+    {
+      "store": ".aqua-ledger.json",
+      "sourceId": ".aqua-ledger.json",
+      "kind": "live",
+      "host": "srv-d6pg2d7afjfc73ep32f0-hibernate-565c9bfc9b-8bcbl",
+      "at": "2026-11-23T23:09:53.767Z",
+      "genAt": "2026-11-23T23:09:53.767Z",
+      "bytes": 337,
+      "sha256": "d5fee7c60cbab83fbe16e3c2f392444b237397c478110e67f882998481e2e95f",
+      "integrity": "complete",
+      "parseOk": true,
+      "role": "current-live"
+    },
+    {
+      "store": ".aqua-mind.json",
+      "sourceId": "conflict/.aqua-mind.json/local-DESKTOP-R738ETQ:6404:538bd8",
+      "kind": "local",
+      "host": "DESKTOP-R738ETQ",
+      "at": "2026-11-14T07:55:32.734Z",
+      "genAt": null,
+      "bytes": 727018,
+      "sha256": "6b4366a0975230fbb6c31dba60c6e123808e54a9d605eff2e9669c972fa78820",
+      "integrity": "complete",
+      "parseOk": true,
+      "role": "developer-machine"
+    },
+    {
+      "store": ".aqua-mind.json",
+      "sourceId": "conflict/.aqua-mind.json/local-DESKTOP-R738ETQ:14496:b44dc2",
+      "kind": "local",
+      "host": "DESKTOP-R738ETQ",
+      "at": "2026-11-15T11:49:48.778Z",
+      "genAt": null,
+      "bytes": 744721,
+      "sha256": "8c9ab424426e1dd97dda00ac910ea414f3f79da558e6b65f3fd653b9aacba259",
+      "integrity": "complete",
+      "parseOk": true,
+      "role": "developer-machine"
+    },
+    {
+      "store": ".aqua-mind.json",
+      "sourceId": "conflict/.aqua-mind.json/1794750458653010",
+      "kind": "preserved",
+      "host": "srv-d6pg2d7afjfc73ep32f0-hibernate-7fcd58fb75-ncrlt",
+      "at": "2026-11-15T13:47:38.653Z",
+      "genAt": "2026-11-15T13:47:38.653Z",
+      "bytes": 741206,
+      "sha256": "c1180316f8530217192376db214863a79a87f90c359738335400b61eedcac34d",
+      "integrity": "complete",
+      "parseOk": true,
+      "role": "pre-loss-baseline"
+    },
+    {
+      "store": ".aqua-mind.json",
+      "sourceId": "conflict/.aqua-mind.json/local-srv-d6pg2d7afjfc73ep32f0-hibernate-77cc4db754-kwkjm:83:6e8227",
+      "kind": "local",
+      "host": "srv-d6pg2d7afjfc73ep32f0-hibernate-77cc4db754-kwkjm",
+      "at": "2026-11-22T06:22:03.826Z",
+      "genAt": null,
+      "bytes": 55644,
+      "sha256": "c6381546aaf7eb8bfe797fa364913c59cdc57f2322648a82f82b28d1ce8b92bd",
+      "integrity": "complete",
+      "parseOk": true,
+      "role": "stranded-production-writes"
+    },
+    {
+      "store": ".aqua-mind.json",
+      "sourceId": "conflict/.aqua-mind.json/local-DESKTOP-R738ETQ:16716:44946d",
+      "kind": "local",
+      "host": "DESKTOP-R738ETQ",
+      "at": "2026-11-23T17:18:39.214Z",
+      "genAt": null,
+      "bytes": 742854,
+      "sha256": "4a491ebe4e50236ce55b452a7542f0fedea2942cde00fa2d62429c07fa5dfcb7",
+      "integrity": "complete",
+      "parseOk": true,
+      "role": "developer-machine"
+    },
+    {
+      "store": ".aqua-mind.json",
+      "sourceId": "conflict/.aqua-mind.json/local-srv-d6pg2d7afjfc73ep32f0-hibernate-77cc4db754-dvdw9:64:a44b7f",
+      "kind": "local",
+      "host": "srv-d6pg2d7afjfc73ep32f0-hibernate-77cc4db754-dvdw9",
+      "at": "2026-11-23T17:39:07.179Z",
+      "genAt": null,
+      "bytes": 13263,
+      "sha256": "eb6193fa6b523f2b12ca3f4ad56eca3d8e9882c967662e1258764f7e5756f8f9",
+      "integrity": "complete",
+      "parseOk": true,
+      "role": "stranded-production-writes"
+    },
+    {
+      "store": ".aqua-mind.json",
+      "sourceId": ".aqua-mind.json",
+      "kind": "live",
+      "host": "srv-d6pg2d7afjfc73ep32f0-hibernate-565c9bfc9b-8bcbl",
+      "at": "2026-11-23T23:09:53.873Z",
+      "genAt": "2026-11-23T23:09:53.873Z",
+      "bytes": 3344,
+      "sha256": "4b957f12ed990f0dc952698d3dff7672bbc884c542e9888d9bbe7216ae82d4ce",
+      "integrity": "complete",
+      "parseOk": true,
+      "role": "current-live"
+    },
+    {
+      "store": ".aqua-pic.json",
+      "sourceId": "conflict/.aqua-pic.json/local-DESKTOP-R738ETQ:6404:538bd8",
+      "kind": "local",
+      "host": "DESKTOP-R738ETQ",
+      "at": "2026-11-14T07:56:05.402Z",
+      "genAt": null,
+      "bytes": 171498,
+      "sha256": "128a80db215bf510640dc507e1a764867938a5a500fd01abbd9720dfae012934",
+      "integrity": "complete",
+      "parseOk": true,
+      "role": "developer-machine"
+    },
+    {
+      "store": ".aqua-pic.json",
+      "sourceId": "conflict/.aqua-pic.json/local-srv-d6pg2d7afjfc73ep32f0-hibernate-77cc4db754-kwkjm:83:6e8227",
+      "kind": "local",
+      "host": "srv-d6pg2d7afjfc73ep32f0-hibernate-77cc4db754-kwkjm",
+      "at": "2026-11-21T03:53:03.926Z",
+      "genAt": null,
+      "bytes": 49966,
+      "sha256": "12b0b8ee01b28741250657ac9adc198ce2794c0f675c694dd928a1ab7be1293e",
+      "integrity": "complete",
+      "parseOk": true,
+      "role": "stranded-production-writes"
+    },
+    {
+      "store": ".aqua-pic.json",
+      "sourceId": "conflict/.aqua-pic.json/local-srv-d6pg2d7afjfc73ep32f0-hibernate-77cc4db754-dvdw9:64:a44b7f",
+      "kind": "local",
+      "host": "srv-d6pg2d7afjfc73ep32f0-hibernate-77cc4db754-dvdw9",
+      "at": "2026-11-23T17:39:07.180Z",
+      "genAt": null,
+      "bytes": 8571,
+      "sha256": "88949424ae4e9cbc2130194a747dc924a20fbf59b7a96cdd7d807c06a7c33d06",
+      "integrity": "complete",
+      "parseOk": true,
+      "role": "stranded-production-writes"
+    },
+    {
+      "store": ".aqua-pic.json",
+      "sourceId": ".aqua-pic.json",
+      "kind": "live",
+      "host": "srv-d6pg2d7afjfc73ep32f0-hibernate-565c9bfc9b-8bcbl",
+      "at": "2026-11-23T23:09:54.372Z",
+      "genAt": "2026-11-23T23:09:54.372Z",
+      "bytes": 183868,
+      "sha256": "b309c71b3c992968aaf46cfb6e26a3fafe3e7af9938be54a39a34da076d778e3",
+      "integrity": "complete",
+      "parseOk": true,
+      "role": "current-live"
+    },
+    {
+      "store": ".aqua-projects.json",
+      "sourceId": ".aqua-projects.json",
+      "kind": "live",
+      "host": "srv-d6pg2d7afjfc73ep32f0-hibernate-75dbfdfb9-6lvv4",
+      "at": "2026-11-06T16:09:50.230Z",
+      "genAt": "2026-11-06T16:09:50.230Z",
+      "bytes": 1706552,
+      "sha256": "cd4f06c68ca50bb965ef7b43af0e995698f28ee1ebee0c056b3a8027162af081",
+      "integrity": "complete",
+      "parseOk": true,
+      "role": "current-live"
+    },
+    {
+      "store": ".aqua-reasoning-graph.json",
+      "sourceId": "orphan:.aqua-reasoning-graph.json@1794554763520036",
+      "kind": "orphan",
+      "host": null,
+      "at": "2026-11-13T07:26:03.520Z",
+      "genAt": "2026-11-13T07:26:03.520Z",
+      "bytes": 14393882,
+      "sha256": "8664eaed7dc838536a84688731a54dad283af64e2e8d774b6142502a46f1a0dc",
+      "integrity": "complete",
+      "parseOk": true,
+      "role": "orphan"
+    },
+    {
+      "store": ".aqua-reasoning-graph.json",
+      "sourceId": "conflict/.aqua-reasoning-graph.json/local-DESKTOP-R738ETQ:6404:538bd8",
+      "kind": "local",
+      "host": "DESKTOP-R738ETQ",
+      "at": "2026-11-14T07:55:40.000Z",
+      "genAt": "2026-11-14T07:55:40.000Z",
+      "bytes": 14437962,
+      "sha256": "2c9d34257c4fa072a24a98ef9349aa27e0152bfedeaabb8e455feef771c79ee3",
+      "integrity": "complete",
+      "parseOk": true,
+      "role": "developer-machine"
+    },
+    {
+      "store": ".aqua-reasoning-graph.json",
+      "sourceId": "conflict/.aqua-reasoning-graph.json/1794644120459009",
+      "kind": "preserved",
+      "host": "srv-d6pg2d7afjfc73ep32f0-hibernate-7fcd58fb75-ncrlt",
+      "at": "2026-11-14T08:15:20.459Z",
+      "genAt": "2026-11-14T08:15:20.459Z",
+      "bytes": 14394622,
+      "sha256": "6cd0836768661ccbb5b507cdcbe7c9c6cc73550270822a5303b60439d2695ff9",
+      "integrity": "complete",
+      "parseOk": true,
+      "role": "pre-loss-baseline"
+    },
+    {
+      "store": ".aqua-reasoning-graph.json",
+      "sourceId": "conflict/.aqua-reasoning-graph.json/local-DESKTOP-R738ETQ:14496:b44dc2",
+      "kind": "local",
+      "host": "DESKTOP-R738ETQ",
+      "at": "2026-11-15T11:49:49.677Z",
+      "genAt": "2026-11-15T11:49:49.677Z",
+      "bytes": 14450157,
+      "sha256": "1146f38e2f16953549479ab4189abc218cccad76e7f6744e009854e17139a96e",
+      "integrity": "complete",
+      "parseOk": true,
+      "role": "developer-machine"
+    },
+    {
+      "store": ".aqua-reasoning-graph.json",
+      "sourceId": "conflict/.aqua-reasoning-graph.json/local-srv-d6pg2d7afjfc73ep32f0-hibernate-77cc4db754-kwkjm:83:6e8227",
+      "kind": "local",
+      "host": "srv-d6pg2d7afjfc73ep32f0-hibernate-77cc4db754-kwkjm",
+      "at": "2026-11-22T06:21:41.518Z",
+      "genAt": null,
+      "bytes": 1291425,
+      "sha256": "a4f8c069647c841d4435eaffef74c4836fadfd588044d37d995fd009705e8225",
+      "integrity": "complete",
+      "parseOk": true,
+      "role": "stranded-production-writes"
+    },
+    {
+      "store": ".aqua-reasoning-graph.json",
+      "sourceId": "conflict/.aqua-reasoning-graph.json/local-DESKTOP-R738ETQ:16716:44946d",
+      "kind": "local",
+      "host": "DESKTOP-R738ETQ",
+      "at": "2026-11-23T17:18:49.576Z",
+      "genAt": "2026-11-23T17:18:49.576Z",
+      "bytes": 14477012,
+      "sha256": "400d00554b6ab8f677bb783109a5a413f1b4adbb3bdfd9a01eb5392316f21580",
+      "integrity": "complete",
+      "parseOk": true,
+      "role": "developer-machine"
+    },
+    {
+      "store": ".aqua-reasoning-graph.json",
+      "sourceId": "conflict/.aqua-reasoning-graph.json/local-srv-d6pg2d7afjfc73ep32f0-hibernate-77cc4db754-dvdw9:64:a44b7f",
+      "kind": "local",
+      "host": "srv-d6pg2d7afjfc73ep32f0-hibernate-77cc4db754-dvdw9",
+      "at": "2026-11-23T17:39:07.181Z",
+      "genAt": null,
+      "bytes": 183618,
+      "sha256": "1c4fbc905b69d3ff12be9e0494d322adc915f347a1d39195594b8cad76c759ba",
+      "integrity": "complete",
+      "parseOk": true,
+      "role": "stranded-production-writes"
+    },
+    {
+      "store": ".aqua-reasoning-graph.json",
+      "sourceId": ".aqua-reasoning-graph.json",
+      "kind": "live",
+      "host": "srv-d6pg2d7afjfc73ep32f0-hibernate-565c9bfc9b-8bcbl",
+      "at": "2026-11-23T23:09:53.875Z",
+      "genAt": "2026-11-23T23:09:53.875Z",
+      "bytes": 23586,
+      "sha256": "aea8976375870184251b911bfc6890111dca4c579adf69d2417d090049b89360",
+      "integrity": "complete",
+      "parseOk": true,
+      "role": "current-live"
+    },
+    {
+      "store": ".aqua-reflection.json",
+      "sourceId": ".aqua-reflection.json",
+      "kind": "live",
+      "host": "srv-d6pg2d7afjfc73ep32f0-hibernate-56b65987bf-f2zgl",
+      "at": "2026-11-13T21:21:11.189Z",
+      "genAt": "2026-11-13T21:21:11.189Z",
+      "bytes": 1926818,
+      "sha256": "361b268be8046f9b697e936db27edacf7bd2eb550d208f259be328565a252474",
+      "integrity": "complete",
+      "parseOk": true,
+      "role": "current-live"
+    },
+    {
+      "store": ".aqua-reflection.json",
+      "sourceId": "conflict/.aqua-reflection.json/local-DESKTOP-R738ETQ:6404:538bd8",
+      "kind": "local",
+      "host": "DESKTOP-R738ETQ",
+      "at": "2026-11-14T07:56:35.731Z",
+      "genAt": null,
+      "bytes": 1919707,
+      "sha256": "9c7c424151fca929261bbf5cc620c4d7e1d3e5cefc8d9f2d057fd52909a3a5a5",
+      "integrity": "complete",
+      "parseOk": true,
+      "role": "developer-machine"
+    },
+    {
+      "store": ".aqua-reflection.json",
+      "sourceId": "conflict/.aqua-reflection.json/local-srv-d6pg2d7afjfc73ep32f0-hibernate-77cc4db754-kwkjm:83:6e8227",
+      "kind": "local",
+      "host": "srv-d6pg2d7afjfc73ep32f0-hibernate-77cc4db754-kwkjm",
+      "at": "2026-11-18T15:19:44.430Z",
+      "genAt": null,
+      "bytes": 97848,
+      "sha256": "79ad24c3c5e55697df24e0c0cddcb2a16bd3bc51a3ed38344cfe4ac8ff2a69d5",
+      "integrity": "complete",
+      "parseOk": true,
+      "role": "stranded-production-writes"
+    },
+    {
+      "store": ".aqua-reflection.json",
+      "sourceId": "conflict/.aqua-reflection.json/local-srv-d6pg2d7afjfc73ep32f0-hibernate-77cc4db754-dvdw9:64:a44b7f",
+      "kind": "local",
+      "host": "srv-d6pg2d7afjfc73ep32f0-hibernate-77cc4db754-dvdw9",
+      "at": "2026-11-23T17:30:52.089Z",
+      "genAt": null,
+      "bytes": 24811,
+      "sha256": "26dfe258d9d4d43f159283347b6071971dc58db4b44d1bfa65f75556765316af",
+      "integrity": "complete",
+      "parseOk": true,
+      "role": "stranded-production-writes"
+    },
+    {
+      "store": ".aqua-uko.json",
+      "sourceId": ".aqua-uko.json",
+      "kind": "live",
+      "host": "srv-d6pg2d7afjfc73ep32f0-hibernate-56b65987bf-nkkgs",
+      "at": "2026-11-13T11:59:16.396Z",
+      "genAt": "2026-11-13T11:59:16.396Z",
+      "bytes": 2116503,
+      "sha256": "0511a63839b7edce4d1b9a78b227eeed9d3b25e37ee6ef9e45dc1cf185b39f2f",
+      "integrity": "complete",
+      "parseOk": true,
+      "role": "current-live"
+    },
+    {
+      "store": ".aqua-uko.json",
+      "sourceId": "conflict/.aqua-uko.json/local-DESKTOP-R738ETQ:6404:538bd8",
+      "kind": "local",
+      "host": "DESKTOP-R738ETQ",
+      "at": "2026-11-14T07:55:34.653Z",
+      "genAt": null,
+      "bytes": 1913675,
+      "sha256": "09b6022110e798f50984e47ba08a27b10554bdb68c1285968511e0b5b1624020",
+      "integrity": "complete",
+      "parseOk": true,
+      "role": "developer-machine"
+    },
+    {
+      "store": ".aqua-uko.json",
+      "sourceId": "conflict/.aqua-uko.json/local-srv-d6pg2d7afjfc73ep32f0-hibernate-77cc4db754-kwkjm:83:6e8227",
+      "kind": "local",
+      "host": "srv-d6pg2d7afjfc73ep32f0-hibernate-77cc4db754-kwkjm",
+      "at": "2026-11-18T15:28:05.723Z",
+      "genAt": null,
+      "bytes": 31107,
+      "sha256": "43906fae524e8bf1b9b4d1675690be311b7438986871f4c8d1c160e1d05ab174",
+      "integrity": "complete",
+      "parseOk": true,
+      "role": "stranded-production-writes"
+    },
+    {
+      "store": ".aqua-uko.json",
+      "sourceId": "conflict/.aqua-uko.json/local-srv-d6pg2d7afjfc73ep32f0-hibernate-77cc4db754-dvdw9:64:a44b7f",
+      "kind": "local",
+      "host": "srv-d6pg2d7afjfc73ep32f0-hibernate-77cc4db754-dvdw9",
+      "at": "2026-11-23T12:02:44.398Z",
+      "genAt": null,
+      "bytes": 10215,
+      "sha256": "daa30a9d3e7457c063a3e223955bb30c123a42551cbcec11d85446edd1ac9d6a",
+      "integrity": "complete",
+      "parseOk": true,
+      "role": "stranded-production-writes"
+    },
+    {
+      "store": ".aqua-vectors.json",
+      "sourceId": "orphan:.aqua-vectors.json@1794630616630002",
+      "kind": "orphan",
+      "host": null,
+      "at": "2026-11-14T04:30:16.630Z",
+      "genAt": "2026-11-14T04:30:16.630Z",
+      "bytes": 15240107,
+      "sha256": "e01271b03c3549cf3abf2a49da18c8fc2cafd2f5bdbb7616830a053ae5735043",
+      "integrity": "complete",
+      "parseOk": true,
+      "role": "orphan"
+    },
+    {
+      "store": ".aqua-vectors.json",
+      "sourceId": "conflict/.aqua-vectors.json/local-DESKTOP-R738ETQ:6404:538bd8",
+      "kind": "local",
+      "host": "DESKTOP-R738ETQ",
+      "at": "2026-11-14T07:56:09.002Z",
+      "genAt": "2026-11-14T07:56:09.002Z",
+      "bytes": 15210453,
+      "sha256": "ffa78b5fa3c5a4819ff25f17faf1bc1420831d42b191a3bb30939194fd751fba",
+      "integrity": "complete",
+      "parseOk": true,
+      "role": "developer-machine"
+    },
+    {
+      "store": ".aqua-vectors.json",
+      "sourceId": "orphan:.aqua-vectors.json@1794750463653012",
+      "kind": "orphan",
+      "host": null,
+      "at": "2026-11-15T13:47:43.653Z",
+      "genAt": "2026-11-15T13:47:43.653Z",
+      "bytes": 5000262,
+      "sha256": "14869138148995f777c3be2fbda01b327ffe6e4842b2f910b314556f9a85ea3f",
+      "integrity": "json-unparseable",
+      "parseOk": false,
+      "role": "orphan"
+    },
+    {
+      "store": ".aqua-vectors.json",
+      "sourceId": "conflict/.aqua-vectors.json/local-srv-d6pg2d7afjfc73ep32f0-hibernate-77cc4db754-kwkjm:83:6e8227",
+      "kind": "local",
+      "host": "srv-d6pg2d7afjfc73ep32f0-hibernate-77cc4db754-kwkjm",
+      "at": "2026-11-21T01:41:24.720Z",
+      "genAt": null,
+      "bytes": 794017,
+      "sha256": "82aea21c02b327d4ccbffef3469c3e6d508d67f14213a98e9fc4ec11b93d7ef2",
+      "integrity": "complete",
+      "parseOk": true,
+      "role": "stranded-production-writes"
+    },
+    {
+      "store": ".aqua-vectors.json",
+      "sourceId": "conflict/.aqua-vectors.json/local-srv-d6pg2d7afjfc73ep32f0-hibernate-77cc4db754-dvdw9:64:a44b7f",
+      "kind": "local",
+      "host": "srv-d6pg2d7afjfc73ep32f0-hibernate-77cc4db754-dvdw9",
+      "at": "2026-11-23T17:39:07.268Z",
+      "genAt": null,
+      "bytes": 110601,
+      "sha256": "b683cd49c0c130074d339e2aa91daea8c58fdca3e19c942dcceeac22b412493d",
+      "integrity": "complete",
+      "parseOk": true,
+      "role": "stranded-production-writes"
+    },
+    {
+      "store": ".aqua-vectors.json",
+      "sourceId": ".aqua-vectors.json",
+      "kind": "live",
+      "host": "srv-d6pg2d7afjfc73ep32f0-hibernate-565c9bfc9b-8bcbl",
+      "at": "2026-11-23T23:10:00.637Z",
+      "genAt": "2026-11-23T23:09:57.273Z",
+      "bytes": 15279700,
+      "sha256": "67cc5bf810130520109f85448561100cd17b435a76f847f5fc7600f17fe8cdc2",
+      "integrity": "complete",
+      "parseOk": true,
+      "role": "current-live"
+    },
+    {
+      "store": ".index.json",
+      "sourceId": ".index.json",
+      "kind": "live",
+      "host": "srv-d6pg2d7afjfc73ep32f0-hibernate-59c49b7cff-qn8f7",
+      "at": "2026-10-22T08:30:05.437Z",
+      "genAt": "2026-10-22T08:30:05.437Z",
+      "bytes": 489,
+      "sha256": "c09a4c078bd8259517762f4639391190f27199ca77600c34a7bcae1e0f9f7be7",
+      "integrity": "complete",
+      "parseOk": true,
+      "role": "current-live"
+    }
+  ],
+  "history": {
+    "sources": [
+      {
+        "sourceId": "conflict/.aqua-history.json/local-DESKTOP-R738ETQ:6404:538bd8",
+        "kind": "local",
+        "host": "DESKTOP-R738ETQ",
+        "at": "2026-11-14T07:55:27.681Z",
+        "bytes": 1411651,
+        "sha256": "9000472b29f900e94ed1d37e9fee3cb086d015eede1fa9ec7648583201073205",
+        "integrity": "complete",
+        "parseOk": true,
+        "schema": 1,
+        "role": "developer-machine",
+        "candidate": false,
+        "why": "Local copy from a non-Render host (developer machine). Mixes hydrated production data with local activity; excluded by default, reported for decision.",
+        "summary": {
+          "conversations": 351,
+          "messages": 1605,
+          "distinctOwners": 122,
+          "unownedConversations": 1,
+          "introMarked": 102,
+          "duplicateMessagesWithinConversation": 0,
+          "malformedMessages": 0,
+          "oldest": "2026-07-17T04:02:38.618Z",
+          "newest": "2026-11-12T09:44:05.704Z",
+          "targets": {
+            "69b6c6d87c83e9504c4e0cde": {
+              "conversations": 28,
+              "messages": 143,
+              "introMarked": 0
+            },
+            "69b6c1b8cd3038e700ab58ff": {
+              "conversations": 26,
+              "messages": 195,
+              "introMarked": 0
+            }
+          }
+        }
+      },
+      {
+        "sourceId": "conflict/.aqua-history.json/1794644118559006",
+        "kind": "preserved",
+        "host": "srv-d6pg2d7afjfc73ep32f0-hibernate-7fcd58fb75-ncrlt",
+        "at": "2026-11-14T08:15:18.559Z",
+        "bytes": 1416047,
+        "sha256": "30bac9499b470feac83e41cee1d7ddd45eecef13ea0436877e649756d816e7dc",
+        "integrity": "complete",
+        "parseOk": true,
+        "schema": 1,
+        "role": "pre-loss-baseline",
+        "candidate": true,
+        "why": "Generation the 2026-11-16 instance preserved immediately before landing its empty-based store: the last complete production state.",
+        "summary": {
+          "conversations": 359,
+          "messages": 1618,
+          "distinctOwners": 128,
+          "unownedConversations": 1,
+          "introMarked": 108,
+          "duplicateMessagesWithinConversation": 0,
+          "malformedMessages": 0,
+          "oldest": "2026-07-17T04:02:38.618Z",
+          "newest": "2026-11-14T08:15:16.477Z",
+          "targets": {
+            "69b6c6d87c83e9504c4e0cde": {
+              "conversations": 28,
+              "messages": 143,
+              "introMarked": 0
+            },
+            "69b6c1b8cd3038e700ab58ff": {
+              "conversations": 26,
+              "messages": 195,
+              "introMarked": 0
+            }
+          }
+        }
+      },
+      {
+        "sourceId": "conflict/.aqua-history.json/local-DESKTOP-R738ETQ:14496:b44dc2",
+        "kind": "local",
+        "host": "DESKTOP-R738ETQ",
+        "at": "2026-11-15T11:49:45.656Z",
+        "bytes": 1419037,
+        "sha256": "f3b57f49e38a636f08758788774c90f8d6af6af0fda28caac239e5648bd66f84",
+        "integrity": "complete",
+        "parseOk": true,
+        "schema": 1,
+        "role": "developer-machine",
+        "candidate": false,
+        "why": "Local copy from a non-Render host (developer machine). Mixes hydrated production data with local activity; excluded by default, reported for decision.",
+        "summary": {
+          "conversations": 359,
+          "messages": 1620,
+          "distinctOwners": 127,
+          "unownedConversations": 1,
+          "introMarked": 107,
+          "duplicateMessagesWithinConversation": 0,
+          "malformedMessages": 0,
+          "oldest": "2026-07-17T04:02:38.618Z",
+          "newest": "2026-11-14T07:58:43.114Z",
+          "targets": {
+            "69b6c6d87c83e9504c4e0cde": {
+              "conversations": 28,
+              "messages": 143,
+              "introMarked": 0
+            },
+            "69b6c1b8cd3038e700ab58ff": {
+              "conversations": 26,
+              "messages": 195,
+              "introMarked": 0
+            }
+          }
+        }
+      },
+      {
+        "sourceId": "conflict/.aqua-history.json/local-srv-d6pg2d7afjfc73ep32f0-hibernate-77cc4db754-kwkjm:83:6e8227",
+        "kind": "local",
+        "host": "srv-d6pg2d7afjfc73ep32f0-hibernate-77cc4db754-kwkjm",
+        "at": "2026-11-22T06:22:03.827Z",
+        "bytes": 133241,
+        "sha256": "a5a1bf9ff8a7c499291cac16c8bebd4273c9af65ec29a208558a755a6b1786ba",
+        "integrity": "complete",
+        "parseOk": true,
+        "schema": 1,
+        "role": "stranded-production-writes",
+        "candidate": true,
+        "why": "Local copy of a Render process that ran unverified: its users' writes never reached the live doc. Started from an empty store, so absence is not deletion.",
+        "summary": {
+          "conversations": 25,
+          "messages": 112,
+          "distinctOwners": 8,
+          "unownedConversations": 0,
+          "introMarked": 7,
+          "duplicateMessagesWithinConversation": 0,
+          "malformedMessages": 0,
+          "oldest": "2026-11-16T15:30:13.915Z",
+          "newest": "2026-11-22T06:22:03.296Z",
+          "targets": {
+            "69b6c6d87c83e9504c4e0cde": {
+              "conversations": 15,
+              "messages": 56,
+              "introMarked": 1
+            },
+            "69b6c1b8cd3038e700ab58ff": {
+              "conversations": 2,
+              "messages": 30,
+              "introMarked": 1
+            }
+          }
+        }
+      },
+      {
+        "sourceId": "conflict/.aqua-history.json/local-DESKTOP-R738ETQ:16716:44946d",
+        "kind": "local",
+        "host": "DESKTOP-R738ETQ",
+        "at": "2026-11-23T17:18:08.347Z",
+        "bytes": 1425060,
+        "sha256": "c7d4d70b695270750d9fd602f5db289020e199f7d961f460fa6c2535fbbfcafe",
+        "integrity": "complete",
+        "parseOk": true,
+        "schema": 1,
+        "role": "developer-machine",
+        "candidate": false,
+        "why": "Local copy from a non-Render host (developer machine). Mixes hydrated production data with local activity; excluded by default, reported for decision.",
+        "summary": {
+          "conversations": 362,
+          "messages": 1628,
+          "distinctOwners": 128,
+          "unownedConversations": 1,
+          "introMarked": 108,
+          "duplicateMessagesWithinConversation": 0,
+          "malformedMessages": 0,
+          "oldest": "2026-07-17T04:02:38.618Z",
+          "newest": "2026-11-16T14:17:06.986Z",
+          "targets": {
+            "69b6c6d87c83e9504c4e0cde": {
+              "conversations": 28,
+              "messages": 143,
+              "introMarked": 0
+            },
+            "69b6c1b8cd3038e700ab58ff": {
+              "conversations": 26,
+              "messages": 195,
+              "introMarked": 0
+            }
+          }
+        }
+      },
+      {
+        "sourceId": "conflict/.aqua-history.json/local-srv-d6pg2d7afjfc73ep32f0-hibernate-77cc4db754-dvdw9:64:a44b7f",
+        "kind": "local",
+        "host": "srv-d6pg2d7afjfc73ep32f0-hibernate-77cc4db754-dvdw9",
+        "at": "2026-11-23T17:39:07.175Z",
+        "bytes": 29826,
+        "sha256": "aa576e97418e44dfc9338468450e63471c245541e72aa07943926f1bde1265e8",
+        "integrity": "complete",
+        "parseOk": true,
+        "schema": 1,
+        "role": "stranded-production-writes",
+        "candidate": true,
+        "why": "Local copy of a Render process that ran unverified: its users' writes never reached the live doc. Started from an empty store, so absence is not deletion.",
+        "summary": {
+          "conversations": 3,
+          "messages": 26,
+          "distinctOwners": 2,
+          "unownedConversations": 0,
+          "introMarked": 1,
+          "duplicateMessagesWithinConversation": 0,
+          "malformedMessages": 0,
+          "oldest": "2026-11-23T08:30:36.399Z",
+          "newest": "2026-11-23T17:39:06.668Z",
+          "targets": {
+            "69b6c6d87c83e9504c4e0cde": {
+              "conversations": 0,
+              "messages": 0,
+              "introMarked": 0
+            },
+            "69b6c1b8cd3038e700ab58ff": {
+              "conversations": 0,
+              "messages": 0,
+              "introMarked": 0
+            }
+          }
+        }
+      },
+      {
+        "sourceId": ".aqua-history.json",
+        "kind": "live",
+        "host": "srv-d6pg2d7afjfc73ep32f0-hibernate-565c9bfc9b-8bcbl",
+        "at": "2026-11-23T23:09:53.766Z",
+        "bytes": 3294,
+        "sha256": "f7484055ad95c2e734f1cc3c9293a478985cfaa018ce700daf140073fb3fdc0f",
+        "integrity": "complete",
+        "parseOk": true,
+        "schema": 1,
+        "role": "current-live",
+        "candidate": true,
+        "why": "Current production state (post-loss writes). Never discarded.",
+        "summary": {
+          "conversations": 2,
+          "messages": 4,
+          "distinctOwners": 2,
+          "unownedConversations": 0,
+          "introMarked": 2,
+          "duplicateMessagesWithinConversation": 0,
+          "malformedMessages": 0,
+          "oldest": "2026-11-16T09:23:44.165Z",
+          "newest": "2026-11-23T23:09:52.974Z",
+          "targets": {
+            "69b6c6d87c83e9504c4e0cde": {
+              "conversations": 0,
+              "messages": 0,
+              "introMarked": 0
+            },
+            "69b6c1b8cd3038e700ab58ff": {
+              "conversations": 0,
+              "messages": 0,
+              "introMarked": 0
+            }
+          }
+        }
+      }
+    ],
+    "comparisonsAgainstBaseline": {
+      "conflict/.aqua-history.json/local-DESKTOP-R738ETQ:6404:538bd8": {
+        "conversationsOnlyInBase": 9,
+        "conversationsOnlyInOther": 1,
+        "conversationsInBoth": 350,
+        "ownerMismatches": 0,
+        "identical": 349,
+        "otherExtendsBase": 0,
+        "diverged": 1,
+        "messagesOnlyInOther": 0,
+        "messagesOnlyInBase": 2
+      },
+      "conflict/.aqua-history.json/local-DESKTOP-R738ETQ:14496:b44dc2": {
+        "conversationsOnlyInBase": 1,
+        "conversationsOnlyInOther": 1,
+        "conversationsInBoth": 358,
+        "ownerMismatches": 0,
+        "identical": 358,
+        "otherExtendsBase": 0,
+        "diverged": 0,
+        "messagesOnlyInOther": 0,
+        "messagesOnlyInBase": 0
+      },
+      "conflict/.aqua-history.json/local-srv-d6pg2d7afjfc73ep32f0-hibernate-77cc4db754-kwkjm:83:6e8227": {
+        "conversationsOnlyInBase": 359,
+        "conversationsOnlyInOther": 25,
+        "conversationsInBoth": 0,
+        "ownerMismatches": 0,
+        "identical": 0,
+        "otherExtendsBase": 0,
+        "diverged": 0,
+        "messagesOnlyInOther": 0,
+        "messagesOnlyInBase": 0
+      },
+      "conflict/.aqua-history.json/local-DESKTOP-R738ETQ:16716:44946d": {
+        "conversationsOnlyInBase": 0,
+        "conversationsOnlyInOther": 3,
+        "conversationsInBoth": 359,
+        "ownerMismatches": 0,
+        "identical": 359,
+        "otherExtendsBase": 0,
+        "diverged": 0,
+        "messagesOnlyInOther": 0,
+        "messagesOnlyInBase": 0
+      },
+      "conflict/.aqua-history.json/local-srv-d6pg2d7afjfc73ep32f0-hibernate-77cc4db754-dvdw9:64:a44b7f": {
+        "conversationsOnlyInBase": 359,
+        "conversationsOnlyInOther": 3,
+        "conversationsInBoth": 0,
+        "ownerMismatches": 0,
+        "identical": 0,
+        "otherExtendsBase": 0,
+        "diverged": 0,
+        "messagesOnlyInOther": 0,
+        "messagesOnlyInBase": 0
+      },
+      ".aqua-history.json": {
+        "conversationsOnlyInBase": 359,
+        "conversationsOnlyInOther": 2,
+        "conversationsInBoth": 0,
+        "ownerMismatches": 0,
+        "identical": 0,
+        "otherExtendsBase": 0,
+        "diverged": 0,
+        "messagesOnlyInOther": 0,
+        "messagesOnlyInBase": 0
+      }
+    },
+    "conversationIdsInMoreThanOneSource": 359,
+    "conversationIdsWithConflictingOwner": 0
+  },
+  "mind": {
+    "sources": [
+      {
+        "sourceId": "conflict/.aqua-mind.json/local-DESKTOP-R738ETQ:6404:538bd8",
+        "kind": "local",
+        "host": "DESKTOP-R738ETQ",
+        "at": "2026-11-14T07:55:32.734Z",
+        "bytes": 727018,
+        "sha256": "6b4366a0975230fbb6c31dba60c6e123808e54a9d605eff2e9669c972fa78820",
+        "integrity": "complete",
+        "parseOk": true,
+        "schema": 1,
+        "role": "developer-machine",
+        "candidate": false,
+        "why": "Local copy from a non-Render host (developer machine). Mixes hydrated production data with local activity; excluded by default, reported for decision.",
+        "summary": {
+          "minds": 127,
+          "userMinds": 125,
+          "convMinds": 0,
+          "adoptedConvMinds": 0,
+          "deletedOwners": 0,
+          "totals": {
+            "beliefs": 470,
+            "goals": 12,
+            "facts": 51,
+            "episodes": 117,
+            "files": 67,
+            "tombstones": 0
+          },
+          "targets": {
+            "69b6c6d87c83e9504c4e0cde": {
+              "present": true,
+              "beliefs": 57,
+              "goals": 0,
+              "facts": 10,
+              "episodes": 2,
+              "files": 9,
+              "turnCount": 64,
+              "createdAt": "2026-07-28T18:35:40.230Z",
+              "updatedAt": "2026-11-06T05:51:57.916Z"
+            },
+            "69b6c1b8cd3038e700ab58ff": {
+              "present": true,
+              "beliefs": 27,
+              "goals": 2,
+              "facts": 7,
+              "episodes": 5,
+              "files": 4,
+              "turnCount": 107,
+              "createdAt": "2026-07-21T15:32:29.954Z",
+              "updatedAt": "2026-11-09T04:16:54.628Z"
+            }
+          }
+        }
+      },
+      {
+        "sourceId": "conflict/.aqua-mind.json/local-DESKTOP-R738ETQ:14496:b44dc2",
+        "kind": "local",
+        "host": "DESKTOP-R738ETQ",
+        "at": "2026-11-15T11:49:48.778Z",
+        "bytes": 744721,
+        "sha256": "8c9ab424426e1dd97dda00ac910ea414f3f79da558e6b65f3fd653b9aacba259",
+        "integrity": "complete",
+        "parseOk": true,
+        "schema": 1,
+        "role": "developer-machine",
+        "candidate": false,
+        "why": "Local copy from a non-Render host (developer machine). Mixes hydrated production data with local activity; excluded by default, reported for decision.",
+        "summary": {
+          "minds": 132,
+          "userMinds": 130,
+          "convMinds": 0,
+          "adoptedConvMinds": 0,
+          "deletedOwners": 0,
+          "totals": {
+            "beliefs": 476,
+            "goals": 14,
+            "facts": 52,
+            "episodes": 118,
+            "files": 67,
+            "tombstones": 0
+          },
+          "targets": {
+            "69b6c6d87c83e9504c4e0cde": {
+              "present": true,
+              "beliefs": 57,
+              "goals": 0,
+              "facts": 10,
+              "episodes": 2,
+              "files": 9,
+              "turnCount": 64,
+              "createdAt": "2026-07-28T18:35:40.230Z",
+              "updatedAt": "2026-11-06T05:51:57.916Z"
+            },
+            "69b6c1b8cd3038e700ab58ff": {
+              "present": true,
+              "beliefs": 27,
+              "goals": 2,
+              "facts": 7,
+              "episodes": 5,
+              "files": 4,
+              "turnCount": 107,
+              "createdAt": "2026-07-21T15:32:29.954Z",
+              "updatedAt": "2026-11-09T04:16:54.628Z"
+            }
+          }
+        }
+      },
+      {
+        "sourceId": "conflict/.aqua-mind.json/1794750458653010",
+        "kind": "preserved",
+        "host": "srv-d6pg2d7afjfc73ep32f0-hibernate-7fcd58fb75-ncrlt",
+        "at": "2026-11-15T13:47:38.653Z",
+        "bytes": 741206,
+        "sha256": "c1180316f8530217192376db214863a79a87f90c359738335400b61eedcac34d",
+        "integrity": "complete",
+        "parseOk": true,
+        "schema": 1,
+        "role": "pre-loss-baseline",
+        "candidate": true,
+        "why": "Generation the 2026-11-16 instance preserved immediately before landing its empty-based store: the last complete production state.",
+        "summary": {
+          "minds": 133,
+          "userMinds": 131,
+          "convMinds": 0,
+          "adoptedConvMinds": 0,
+          "deletedOwners": 0,
+          "totals": {
+            "beliefs": 476,
+            "goals": 13,
+            "facts": 52,
+            "episodes": 118,
+            "files": 67,
+            "tombstones": 0
+          },
+          "targets": {
+            "69b6c6d87c83e9504c4e0cde": {
+              "present": true,
+              "beliefs": 57,
+              "goals": 0,
+              "facts": 10,
+              "episodes": 2,
+              "files": 9,
+              "turnCount": 64,
+              "createdAt": "2026-07-28T18:35:40.230Z",
+              "updatedAt": "2026-11-06T05:51:57.916Z"
+            },
+            "69b6c1b8cd3038e700ab58ff": {
+              "present": true,
+              "beliefs": 27,
+              "goals": 2,
+              "facts": 7,
+              "episodes": 5,
+              "files": 4,
+              "turnCount": 107,
+              "createdAt": "2026-07-21T15:32:29.954Z",
+              "updatedAt": "2026-11-09T04:16:54.628Z"
+            }
+          }
+        }
+      },
+      {
+        "sourceId": "conflict/.aqua-mind.json/local-srv-d6pg2d7afjfc73ep32f0-hibernate-77cc4db754-kwkjm:83:6e8227",
+        "kind": "local",
+        "host": "srv-d6pg2d7afjfc73ep32f0-hibernate-77cc4db754-kwkjm",
+        "at": "2026-11-22T06:22:03.826Z",
+        "bytes": 55644,
+        "sha256": "c6381546aaf7eb8bfe797fa364913c59cdc57f2322648a82f82b28d1ce8b92bd",
+        "integrity": "complete",
+        "parseOk": true,
+        "schema": 1,
+        "role": "stranded-production-writes",
+        "candidate": true,
+        "why": "Local copy of a Render process that ran unverified: its users' writes never reached the live doc. Started from an empty store, so absence is not deletion.",
+        "summary": {
+          "minds": 9,
+          "userMinds": 9,
+          "convMinds": 0,
+          "adoptedConvMinds": 0,
+          "deletedOwners": 0,
+          "totals": {
+            "beliefs": 26,
+            "goals": 4,
+            "facts": 12,
+            "episodes": 6,
+            "files": 1,
+            "tombstones": 0
+          },
+          "targets": {
+            "69b6c6d87c83e9504c4e0cde": {
+              "present": true,
+              "beliefs": 11,
+              "goals": 2,
+              "facts": 5,
+              "episodes": 3,
+              "files": 1,
+              "turnCount": 28,
+              "createdAt": "2026-11-16T15:30:14.127Z",
+              "updatedAt": "2026-11-22T04:39:42.226Z"
+            },
+            "69b6c1b8cd3038e700ab58ff": {
+              "present": true,
+              "beliefs": 4,
+              "goals": 1,
+              "facts": 4,
+              "episodes": 2,
+              "files": 0,
+              "turnCount": 15,
+              "createdAt": "2026-11-18T15:13:12.315Z",
+              "updatedAt": "2026-11-18T15:20:09.769Z"
+            }
+          }
+        }
+      },
+      {
+        "sourceId": "conflict/.aqua-mind.json/local-DESKTOP-R738ETQ:16716:44946d",
+        "kind": "local",
+        "host": "DESKTOP-R738ETQ",
+        "at": "2026-11-23T17:18:39.214Z",
+        "bytes": 742854,
+        "sha256": "4a491ebe4e50236ce55b452a7542f0fedea2942cde00fa2d62429c07fa5dfcb7",
+        "integrity": "complete",
+        "parseOk": true,
+        "schema": 1,
+        "role": "developer-machine",
+        "candidate": false,
+        "why": "Local copy from a non-Render host (developer machine). Mixes hydrated production data with local activity; excluded by default, reported for decision.",
+        "summary": {
+          "minds": 133,
+          "userMinds": 131,
+          "convMinds": 0,
+          "adoptedConvMinds": 0,
+          "deletedOwners": 0,
+          "totals": {
+            "beliefs": 477,
+            "goals": 13,
+            "facts": 52,
+            "episodes": 118,
+            "files": 67,
+            "tombstones": 0
+          },
+          "targets": {
+            "69b6c6d87c83e9504c4e0cde": {
+              "present": true,
+              "beliefs": 57,
+              "goals": 0,
+              "facts": 10,
+              "episodes": 2,
+              "files": 9,
+              "turnCount": 64,
+              "createdAt": "2026-07-28T18:35:40.230Z",
+              "updatedAt": "2026-11-06T05:51:57.916Z"
+            },
+            "69b6c1b8cd3038e700ab58ff": {
+              "present": true,
+              "beliefs": 27,
+              "goals": 2,
+              "facts": 7,
+              "episodes": 5,
+              "files": 4,
+              "turnCount": 107,
+              "createdAt": "2026-07-21T15:32:29.954Z",
+              "updatedAt": "2026-11-09T04:16:54.628Z"
+            }
+          }
+        }
+      },
+      {
+        "sourceId": "conflict/.aqua-mind.json/local-srv-d6pg2d7afjfc73ep32f0-hibernate-77cc4db754-dvdw9:64:a44b7f",
+        "kind": "local",
+        "host": "srv-d6pg2d7afjfc73ep32f0-hibernate-77cc4db754-dvdw9",
+        "at": "2026-11-23T17:39:07.179Z",
+        "bytes": 13263,
+        "sha256": "eb6193fa6b523f2b12ca3f4ad56eca3d8e9882c967662e1258764f7e5756f8f9",
+        "integrity": "complete",
+        "parseOk": true,
+        "schema": 1,
+        "role": "stranded-production-writes",
+        "candidate": true,
+        "why": "Local copy of a Render process that ran unverified: its users' writes never reached the live doc. Started from an empty store, so absence is not deletion.",
+        "summary": {
+          "minds": 2,
+          "userMinds": 2,
+          "convMinds": 0,
+          "adoptedConvMinds": 0,
+          "deletedOwners": 0,
+          "totals": {
+            "beliefs": 9,
+            "goals": 0,
+            "facts": 2,
+            "episodes": 0,
+            "files": 1,
+            "tombstones": 0
+          },
+          "targets": {
+            "69b6c6d87c83e9504c4e0cde": {
+              "present": false
+            },
+            "69b6c1b8cd3038e700ab58ff": {
+              "present": false
+            }
+          }
+        }
+      },
+      {
+        "sourceId": ".aqua-mind.json",
+        "kind": "live",
+        "host": "srv-d6pg2d7afjfc73ep32f0-hibernate-565c9bfc9b-8bcbl",
+        "at": "2026-11-23T23:09:53.873Z",
+        "bytes": 3344,
+        "sha256": "4b957f12ed990f0dc952698d3dff7672bbc884c542e9888d9bbe7216ae82d4ce",
+        "integrity": "complete",
+        "parseOk": true,
+        "schema": 1,
+        "role": "current-live",
+        "candidate": true,
+        "why": "Current production state (post-loss writes). Never discarded.",
+        "summary": {
+          "minds": 2,
+          "userMinds": 2,
+          "convMinds": 0,
+          "adoptedConvMinds": 0,
+          "deletedOwners": 0,
+          "totals": {
+            "beliefs": 3,
+            "goals": 0,
+            "facts": 0,
+            "episodes": 0,
+            "files": 0,
+            "tombstones": 0
+          },
+          "targets": {
+            "69b6c6d87c83e9504c4e0cde": {
+              "present": false
+            },
+            "69b6c1b8cd3038e700ab58ff": {
+              "present": false
+            }
+          }
+        }
+      }
+    ]
+  },
+  "candidates": {
+    "history": [
+      {
+        "sourceId": "conflict/.aqua-history.json/1794644118559006",
+        "role": "pre-loss-baseline",
+        "why": "Generation the 2026-11-16 instance preserved immediately before landing its empty-based store: the last complete production state."
+      },
+      {
+        "sourceId": "conflict/.aqua-history.json/local-srv-d6pg2d7afjfc73ep32f0-hibernate-77cc4db754-kwkjm:83:6e8227",
+        "role": "stranded-production-writes",
+        "why": "Local copy of a Render process that ran unverified: its users' writes never reached the live doc. Started from an empty store, so absence is not deletion."
+      },
+      {
+        "sourceId": "conflict/.aqua-history.json/local-srv-d6pg2d7afjfc73ep32f0-hibernate-77cc4db754-dvdw9:64:a44b7f",
+        "role": "stranded-production-writes",
+        "why": "Local copy of a Render process that ran unverified: its users' writes never reached the live doc. Started from an empty store, so absence is not deletion."
+      },
+      {
+        "sourceId": ".aqua-history.json",
+        "role": "current-live",
+        "why": "Current production state (post-loss writes). Never discarded."
+      }
+    ],
+    "mind": [
+      {
+        "sourceId": "conflict/.aqua-mind.json/1794750458653010",
+        "role": "pre-loss-baseline",
+        "why": "Generation the 2026-11-16 instance preserved immediately before landing its empty-based store: the last complete production state."
+      },
+      {
+        "sourceId": "conflict/.aqua-mind.json/local-srv-d6pg2d7afjfc73ep32f0-hibernate-77cc4db754-kwkjm:83:6e8227",
+        "role": "stranded-production-writes",
+        "why": "Local copy of a Render process that ran unverified: its users' writes never reached the live doc. Started from an empty store, so absence is not deletion."
+      },
+      {
+        "sourceId": "conflict/.aqua-mind.json/local-srv-d6pg2d7afjfc73ep32f0-hibernate-77cc4db754-dvdw9:64:a44b7f",
+        "role": "stranded-production-writes",
+        "why": "Local copy of a Render process that ran unverified: its users' writes never reached the live doc. Started from an empty store, so absence is not deletion."
+      },
+      {
+        "sourceId": ".aqua-mind.json",
+        "role": "current-live",
+        "why": "Current production state (post-loss writes). Never discarded."
+      }
+    ],
+    "excluded": [
+      {
+        "sourceId": "conflict/.aqua-history.json/local-DESKTOP-R738ETQ:6404:538bd8",
+        "role": "developer-machine",
+        "why": "Local copy from a non-Render host (developer machine). Mixes hydrated production data with local activity; excluded by default, reported for decision."
+      },
+      {
+        "sourceId": "conflict/.aqua-history.json/local-DESKTOP-R738ETQ:14496:b44dc2",
+        "role": "developer-machine",
+        "why": "Local copy from a non-Render host (developer machine). Mixes hydrated production data with local activity; excluded by default, reported for decision."
+      },
+      {
+        "sourceId": "conflict/.aqua-history.json/local-DESKTOP-R738ETQ:16716:44946d",
+        "role": "developer-machine",
+        "why": "Local copy from a non-Render host (developer machine). Mixes hydrated production data with local activity; excluded by default, reported for decision."
+      },
+      {
+        "sourceId": "conflict/.aqua-mind.json/local-DESKTOP-R738ETQ:6404:538bd8",
+        "role": "developer-machine",
+        "why": "Local copy from a non-Render host (developer machine). Mixes hydrated production data with local activity; excluded by default, reported for decision."
+      },
+      {
+        "sourceId": "conflict/.aqua-mind.json/local-DESKTOP-R738ETQ:14496:b44dc2",
+        "role": "developer-machine",
+        "why": "Local copy from a non-Render host (developer machine). Mixes hydrated production data with local activity; excluded by default, reported for decision."
+      },
+      {
+        "sourceId": "conflict/.aqua-mind.json/local-DESKTOP-R738ETQ:16716:44946d",
+        "role": "developer-machine",
+        "why": "Local copy from a non-Render host (developer machine). Mixes hydrated production data with local activity; excluded by default, reported for decision."
+      }
+    ]
+  }
+}

@@ -1,0 +1,423 @@
+{
+  "tool": "audit/recovery/tools/recover.mjs",
+  "options": {
+    "includeDeveloperMachine": false
+  },
+  "source": {
+    "file": "source/aqua_kv.bson",
+    "sha256": "c6bfbbb6b673fcd562074abf701ca74eb3c9f7bcc05409a3ebe99b170bda5818",
+    "bytes": 172121437,
+    "lossEvent": "2026-11-16T09:24:00.805Z"
+  },
+  "history": {
+    "sources": [
+      {
+        "sourceId": "conflict/.aqua-history.json/1794644118559006",
+        "kind": "preserved",
+        "host": "srv-d6pg2d7afjfc73ep32f0-hibernate-7fcd58fb75-ncrlt",
+        "stateAt": "2026-11-14T08:15:18.559Z",
+        "sha256": "30bac9499b470feac83e41cee1d7ddd45eecef13ea0436877e649756d816e7dc"
+      },
+      {
+        "sourceId": "conflict/.aqua-history.json/local-srv-d6pg2d7afjfc73ep32f0-hibernate-77cc4db754-kwkjm:83:6e8227",
+        "kind": "local",
+        "host": "srv-d6pg2d7afjfc73ep32f0-hibernate-77cc4db754-kwkjm",
+        "stateAt": "2026-11-22T06:22:03.827Z",
+        "sha256": "a5a1bf9ff8a7c499291cac16c8bebd4273c9af65ec29a208558a755a6b1786ba"
+      },
+      {
+        "sourceId": "conflict/.aqua-history.json/local-srv-d6pg2d7afjfc73ep32f0-hibernate-77cc4db754-dvdw9:64:a44b7f",
+        "kind": "local",
+        "host": "srv-d6pg2d7afjfc73ep32f0-hibernate-77cc4db754-dvdw9",
+        "stateAt": "2026-11-23T17:39:07.175Z",
+        "sha256": "aa576e97418e44dfc9338468450e63471c245541e72aa07943926f1bde1265e8"
+      },
+      {
+        "sourceId": ".aqua-history.json",
+        "kind": "live",
+        "host": "srv-d6pg2d7afjfc73ep32f0-hibernate-565c9bfc9b-8bcbl",
+        "stateAt": "2026-11-23T23:09:53.766Z",
+        "sha256": "f7484055ad95c2e734f1cc3c9293a478985cfaa018ce700daf140073fb3fdc0f"
+      }
+    ],
+    "before": {
+      "conflict/.aqua-history.json/1794644118559006": {
+        "conversations": 359,
+        "messages": 1618,
+        "distinctOwners": 128,
+        "unownedConversations": 1,
+        "introMarked": 108,
+        "duplicateMessagesWithinConversation": 0,
+        "malformedMessages": 0,
+        "oldest": "2026-07-17T04:02:38.618Z",
+        "newest": "2026-11-14T08:15:16.477Z",
+        "targets": {
+          "69b6c6d87c83e9504c4e0cde": {
+            "conversations": 28,
+            "messages": 143,
+            "introMarked": 0
+          },
+          "69b6c1b8cd3038e700ab58ff": {
+            "conversations": 26,
+            "messages": 195,
+            "introMarked": 0
+          }
+        }
+      },
+      "conflict/.aqua-history.json/local-srv-d6pg2d7afjfc73ep32f0-hibernate-77cc4db754-kwkjm:83:6e8227": {
+        "conversations": 25,
+        "messages": 112,
+        "distinctOwners": 8,
+        "unownedConversations": 0,
+        "introMarked": 7,
+        "duplicateMessagesWithinConversation": 0,
+        "malformedMessages": 0,
+        "oldest": "2026-11-16T15:30:13.915Z",
+        "newest": "2026-11-22T06:22:03.296Z",
+        "targets": {
+          "69b6c6d87c83e9504c4e0cde": {
+            "conversations": 15,
+            "messages": 56,
+            "introMarked": 1
+          },
+          "69b6c1b8cd3038e700ab58ff": {
+            "conversations": 2,
+            "messages": 30,
+            "introMarked": 1
+          }
+        }
+      },
+      "conflict/.aqua-history.json/local-srv-d6pg2d7afjfc73ep32f0-hibernate-77cc4db754-dvdw9:64:a44b7f": {
+        "conversations": 3,
+        "messages": 26,
+        "distinctOwners": 2,
+        "unownedConversations": 0,
+        "introMarked": 1,
+        "duplicateMessagesWithinConversation": 0,
+        "malformedMessages": 0,
+        "oldest": "2026-11-23T08:30:36.399Z",
+        "newest": "2026-11-23T17:39:06.668Z",
+        "targets": {
+          "69b6c6d87c83e9504c4e0cde": {
+            "conversations": 0,
+            "messages": 0,
+            "introMarked": 0
+          },
+          "69b6c1b8cd3038e700ab58ff": {
+            "conversations": 0,
+            "messages": 0,
+            "introMarked": 0
+          }
+        }
+      },
+      ".aqua-history.json": {
+        "conversations": 2,
+        "messages": 4,
+        "distinctOwners": 2,
+        "unownedConversations": 0,
+        "introMarked": 2,
+        "duplicateMessagesWithinConversation": 0,
+        "malformedMessages": 0,
+        "oldest": "2026-11-16T09:23:44.165Z",
+        "newest": "2026-11-23T23:09:52.974Z",
+        "targets": {
+          "69b6c6d87c83e9504c4e0cde": {
+            "conversations": 0,
+            "messages": 0,
+            "introMarked": 0
+          },
+          "69b6c1b8cd3038e700ab58ff": {
+            "conversations": 0,
+            "messages": 0,
+            "introMarked": 0
+          }
+        }
+      }
+    },
+    "after": {
+      "conversations": 389,
+      "messages": 1760,
+      "distinctOwners": 136,
+      "unownedConversations": 1,
+      "introMarked": 118,
+      "duplicateMessagesWithinConversation": 0,
+      "malformedMessages": 0,
+      "oldest": "2026-07-17T04:02:38.618Z",
+      "newest": "2026-11-23T23:09:52.974Z",
+      "targets": {
+        "69b6c6d87c83e9504c4e0cde": {
+          "conversations": 43,
+          "messages": 199,
+          "introMarked": 1
+        },
+        "69b6c1b8cd3038e700ab58ff": {
+          "conversations": 28,
+          "messages": 225,
+          "introMarked": 1
+        }
+      }
+    },
+    "mergeStats": {
+      "conversations": 389,
+      "messages": 1760,
+      "distinctOwners": 136,
+      "introMarked": 118,
+      "mergedConversations": 0,
+      "metaDifferences": 0,
+      "duplicateMessagesCollapsed": 0,
+      "droppedForDeletedOwner": 0,
+      "ownerConflicts": 0
+    },
+    "unresolvedConflicts": []
+  },
+  "mind": {
+    "sources": [
+      {
+        "sourceId": "conflict/.aqua-mind.json/1794750458653010",
+        "kind": "preserved",
+        "host": "srv-d6pg2d7afjfc73ep32f0-hibernate-7fcd58fb75-ncrlt",
+        "stateAt": "2026-11-15T13:47:38.653Z",
+        "sha256": "c1180316f8530217192376db214863a79a87f90c359738335400b61eedcac34d"
+      },
+      {
+        "sourceId": "conflict/.aqua-mind.json/local-srv-d6pg2d7afjfc73ep32f0-hibernate-77cc4db754-kwkjm:83:6e8227",
+        "kind": "local",
+        "host": "srv-d6pg2d7afjfc73ep32f0-hibernate-77cc4db754-kwkjm",
+        "stateAt": "2026-11-22T06:22:03.826Z",
+        "sha256": "c6381546aaf7eb8bfe797fa364913c59cdc57f2322648a82f82b28d1ce8b92bd"
+      },
+      {
+        "sourceId": "conflict/.aqua-mind.json/local-srv-d6pg2d7afjfc73ep32f0-hibernate-77cc4db754-dvdw9:64:a44b7f",
+        "kind": "local",
+        "host": "srv-d6pg2d7afjfc73ep32f0-hibernate-77cc4db754-dvdw9",
+        "stateAt": "2026-11-23T17:39:07.179Z",
+        "sha256": "eb6193fa6b523f2b12ca3f4ad56eca3d8e9882c967662e1258764f7e5756f8f9"
+      },
+      {
+        "sourceId": ".aqua-mind.json",
+        "kind": "live",
+        "host": "srv-d6pg2d7afjfc73ep32f0-hibernate-565c9bfc9b-8bcbl",
+        "stateAt": "2026-11-23T23:09:53.873Z",
+        "sha256": "4b957f12ed990f0dc952698d3dff7672bbc884c542e9888d9bbe7216ae82d4ce"
+      }
+    ],
+    "before": {
+      "conflict/.aqua-mind.json/1794750458653010": {
+        "minds": 133,
+        "userMinds": 131,
+        "convMinds": 0,
+        "adoptedConvMinds": 0,
+        "deletedOwners": 0,
+        "totals": {
+          "beliefs": 476,
+          "goals": 13,
+          "facts": 52,
+          "episodes": 118,
+          "files": 67,
+          "tombstones": 0
+        },
+        "targets": {
+          "69b6c6d87c83e9504c4e0cde": {
+            "present": true,
+            "beliefs": 57,
+            "goals": 0,
+            "facts": 10,
+            "episodes": 2,
+            "files": 9,
+            "turnCount": 64,
+            "createdAt": "2026-07-28T18:35:40.230Z",
+            "updatedAt": "2026-11-06T05:51:57.916Z"
+          },
+          "69b6c1b8cd3038e700ab58ff": {
+            "present": true,
+            "beliefs": 27,
+            "goals": 2,
+            "facts": 7,
+            "episodes": 5,
+            "files": 4,
+            "turnCount": 107,
+            "createdAt": "2026-07-21T15:32:29.954Z",
+            "updatedAt": "2026-11-09T04:16:54.628Z"
+          }
+        }
+      },
+      "conflict/.aqua-mind.json/local-srv-d6pg2d7afjfc73ep32f0-hibernate-77cc4db754-kwkjm:83:6e8227": {
+        "minds": 9,
+        "userMinds": 9,
+        "convMinds": 0,
+        "adoptedConvMinds": 0,
+        "deletedOwners": 0,
+        "totals": {
+          "beliefs": 26,
+          "goals": 4,
+          "facts": 12,
+          "episodes": 6,
+          "files": 1,
+          "tombstones": 0
+        },
+        "targets": {
+          "69b6c6d87c83e9504c4e0cde": {
+            "present": true,
+            "beliefs": 11,
+            "goals": 2,
+            "facts": 5,
+            "episodes": 3,
+            "files": 1,
+            "turnCount": 28,
+            "createdAt": "2026-11-16T15:30:14.127Z",
+            "updatedAt": "2026-11-22T04:39:42.226Z"
+          },
+          "69b6c1b8cd3038e700ab58ff": {
+            "present": true,
+            "beliefs": 4,
+            "goals": 1,
+            "facts": 4,
+            "episodes": 2,
+            "files": 0,
+            "turnCount": 15,
+            "createdAt": "2026-11-18T15:13:12.315Z",
+            "updatedAt": "2026-11-18T15:20:09.769Z"
+          }
+        }
+      },
+      "conflict/.aqua-mind.json/local-srv-d6pg2d7afjfc73ep32f0-hibernate-77cc4db754-dvdw9:64:a44b7f": {
+        "minds": 2,
+        "userMinds": 2,
+        "convMinds": 0,
+        "adoptedConvMinds": 0,
+        "deletedOwners": 0,
+        "totals": {
+          "beliefs": 9,
+          "goals": 0,
+          "facts": 2,
+          "episodes": 0,
+          "files": 1,
+          "tombstones": 0
+        },
+        "targets": {
+          "69b6c6d87c83e9504c4e0cde": {
+            "present": false
+          },
+          "69b6c1b8cd3038e700ab58ff": {
+            "present": false
+          }
+        }
+      },
+      ".aqua-mind.json": {
+        "minds": 2,
+        "userMinds": 2,
+        "convMinds": 0,
+        "adoptedConvMinds": 0,
+        "deletedOwners": 0,
+        "totals": {
+          "beliefs": 3,
+          "goals": 0,
+          "facts": 0,
+          "episodes": 0,
+          "files": 0,
+          "tombstones": 0
+        },
+        "targets": {
+          "69b6c6d87c83e9504c4e0cde": {
+            "present": false
+          },
+          "69b6c1b8cd3038e700ab58ff": {
+            "present": false
+          }
+        }
+      }
+    },
+    "after": {
+      "minds": 141,
+      "userMinds": 139,
+      "convMinds": 0,
+      "adoptedConvMinds": 0,
+      "deletedOwners": 0,
+      "totals": {
+        "beliefs": 503,
+        "goals": 17,
+        "facts": 65,
+        "episodes": 124,
+        "files": 69,
+        "tombstones": 0
+      },
+      "targets": {
+        "69b6c6d87c83e9504c4e0cde": {
+          "present": true,
+          "beliefs": 63,
+          "goals": 2,
+          "facts": 14,
+          "episodes": 5,
+          "files": 10,
+          "turnCount": 92,
+          "createdAt": "2026-07-28T18:35:40.230Z",
+          "updatedAt": "2026-11-22T04:39:42.226Z"
+        },
+        "69b6c1b8cd3038e700ab58ff": {
+          "present": true,
+          "beliefs": 27,
+          "goals": 3,
+          "facts": 11,
+          "episodes": 7,
+          "files": 4,
+          "turnCount": 122,
+          "createdAt": "2026-07-21T15:32:29.954Z",
+          "updatedAt": "2026-11-18T15:20:09.769Z"
+        }
+      }
+    },
+    "mergeStats": {
+      "minds": 141,
+      "userMinds": 139,
+      "mergedOwners": 5,
+      "turnCountSummed": 5,
+      "turnCountMax": 0,
+      "supersededItems": 12,
+      "droppedForDeletedOwner": 0,
+      "totals": {
+        "beliefs": 503,
+        "goals": 17,
+        "facts": 65,
+        "episodes": 124,
+        "files": 69
+      }
+    },
+    "supersededByBag": {
+      "beliefs": 11,
+      "facts": 1
+    }
+  },
+  "notRecovered": {
+    ".aqua-ledger.json": "global aggregates, no user content (Phase C §4)",
+    ".aqua-cognition.json": "global aggregates, no user content (Phase C §4)",
+    ".aqua-ids.json": "per-owner entity index; deferred, needs canonical-id reconciliation (Phase C §4)",
+    ".aqua-reasoning-graph.json": "per-owner entity index; deferred (Phase C §4)"
+  },
+  "validation": {
+    "problems": 0,
+    "messagesMissing": 0,
+    "ownershipIsolation": "every recovered conversation has one owner across all contributing sources"
+  },
+  "outputs": [
+    {
+      "file": "history.recovered.json",
+      "sha256": "0a48b8c3a2ddf7ad6595ab2ae0aeb8f2844b56889a68de909effcc257534c5d6",
+      "bytes": 1582522
+    },
+    {
+      "file": "mind.recovered.json",
+      "sha256": "767fb599fcb3423878e3e73396c5ee51e9293ce9c1d8e6193f67f566213ef65d",
+      "bytes": 793872
+    },
+    {
+      "file": "mind.superseded.private.json",
+      "sha256": "a353ce16a3ca8c549001d89111389cd0cbb9e5f3896054b7e9e2ff4e5611c19c",
+      "bytes": 23322
+    },
+    {
+      "file": "provenance.private.json",
+      "sha256": "feb89bef3df163d7b66b62a20dff49fd22d1006b34ee6983073a7494e5d3a433",
+      "bytes": 53199
+    }
+  ]
+}
